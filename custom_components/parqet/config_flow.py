@@ -585,9 +585,7 @@ class ParqetOptionsFlowHandler(OptionsFlow):
                         CONF_SCAN_INTERVAL, default=current_scan
                     ): vol.All(vol.Coerce(int), vol.Range(min=MIN_SCAN_INTERVAL_MIN)),
                     vol.Optional(
-                        CONF_EXCLUDE_ISINS,
-                        default="",
-                        description={"suggested_value": current_exclude_isins},
+                        CONF_EXCLUDE_ISINS, default=current_exclude_isins
                     ): str,
                     vol.Optional(
                         CONF_FETCH_ACTIVITIES, default=current_fetch_activities
