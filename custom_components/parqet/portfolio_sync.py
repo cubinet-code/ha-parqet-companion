@@ -46,10 +46,11 @@ async def async_reconcile_portfolios(
     raise — let it propagate so the caller can map it onto ConfigEntryNotReady.
     """
     live = await api.async_list_portfolios()
-    live_ids = {p["id"] for p in live if p.get("id")}
+    live_by_id = {p["id"]: p for p in live if p.get("id")}
+    live_ids = set(live_by_id)
 
     stored_ids: list[str] = list(entry.data.get(CONF_PORTFOLIO_IDS, []))
-    stored_meta: dict[str, dict[str, str]] = dict(
+    stored_meta: dict[str, dict[str, object]] = dict(
         entry.data.get(CONF_PORTFOLIO_META, {})
     )
 
@@ -60,7 +61,31 @@ async def async_reconcile_portfolios(
     # (the user re-created a portfolio with the same ID, or restored from trash).
     _async_clear_resolved_issues(hass, entry.entry_id, remaining_ids)
 
+    updated_meta: dict[str, dict[str, object]] = {}
+    meta_changed = False
+    for pid in remaining_ids:
+        live_p = live_by_id[pid]
+        old_m = dict(stored_meta.get(pid, {}))
+        new_m = {
+            **old_m,
+            "name": live_p.get("name", old_m.get("name", pid)),
+            "currency": live_p.get("currency", old_m.get("currency", "EUR")),
+            "calculation_method": live_p.get("calculationMethod"),
+            "distinct_brokers": live_p.get("distinctBrokers", []),
+        }
+        updated_meta[pid] = new_m
+        if new_m != old_m:
+            meta_changed = True
+
     if not missing_ids:
+        if meta_changed:
+            hass.config_entries.async_update_entry(
+                entry,
+                data={
+                    **entry.data,
+                    CONF_PORTFOLIO_META: updated_meta,
+                },
+            )
         return remaining_ids
 
     # Remove orphan devices so the UI doesn't show "unavailable" tiles for
@@ -72,15 +97,12 @@ async def async_reconcile_portfolios(
         if device is not None:
             registry.async_remove_device(device.id)
 
-    remaining_meta = {
-        pid: stored_meta[pid] for pid in remaining_ids if pid in stored_meta
-    }
     hass.config_entries.async_update_entry(
         entry,
         data={
             **entry.data,
             CONF_PORTFOLIO_IDS: remaining_ids,
-            CONF_PORTFOLIO_META: remaining_meta,
+            CONF_PORTFOLIO_META: updated_meta,
         },
     )
 

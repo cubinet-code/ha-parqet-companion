@@ -62,6 +62,64 @@ class ParqetSensorEntityDescription(SensorEntityDescription):
             object.__setattr__(self, "state_class", SensorStateClass.TOTAL)
 
 
+def _chart_points(data: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return chart points list from coordinator.data."""
+    charts = data.get("charts")
+    return charts if isinstance(charts, list) else []
+
+
+def _latest_chart_values(data: dict[str, Any]) -> dict[str, Any]:
+    """Return the values dict of the most recent chart point."""
+    points = _chart_points(data)
+    if not points or not isinstance(points[-1], dict):
+        return {}
+    vals = points[-1].get("values")
+    return vals if isinstance(vals, dict) else {}
+
+
+def _drawdown_value(data: dict[str, Any]) -> float | None:
+    """Return current drawdown percentage from the latest chart point."""
+    val = _latest_chart_values(data).get("drawdown")
+    return round(float(val), 2) if isinstance(val, (int, float)) else None
+
+
+def _drawdown_attrs(data: dict[str, Any]) -> dict[str, Any]:
+    """Return summary attributes derived from charts time series."""
+    points = _chart_points(data)
+    latest = _latest_chart_values(data)
+    max_dd = None
+    max_dd_date = None
+    for p in points:
+        if not isinstance(p, dict):
+            continue
+        vals = p.get("values")
+        if not isinstance(vals, dict):
+            continue
+        dd = vals.get("drawdown")
+        if isinstance(dd, (int, float)) and (max_dd is None or dd < max_dd):
+            max_dd = dd
+            max_dd_date = p.get("date")
+    return {
+        "chart_points_count": len(points),
+        "max_drawdown": round(float(max_dd), 2) if max_dd is not None else None,
+        "max_drawdown_date": max_dd_date,
+        "history_latest": round(float(latest["history"]), 2)
+        if isinstance(latest.get("history"), (int, float))
+        else None,
+        "capital_history_latest": round(float(latest["capitalHistory"]), 2)
+        if isinstance(latest.get("capitalHistory"), (int, float))
+        else None,
+        "perf_history_latest": round(float(latest["perfHistory"]), 2)
+        if isinstance(latest.get("perfHistory"), (int, float))
+        else None,
+        "perf_history_unrealized_latest": round(
+            float(latest["perfHistoryUnrealized"]), 2
+        )
+        if isinstance(latest.get("perfHistoryUnrealized"), (int, float))
+        else None,
+    }
+
+
 def _resolve_path(data: dict[str, Any], path: str) -> Any:
     """Resolve a dot-separated path into a nested dict, returning None on miss."""
     current: Any = data
@@ -623,6 +681,16 @@ EXTENDED_SENSORS: list[ParqetSensorEntityDescription] = [
         ext_attrs_fn=_holdings_details_attrs,
         entity_registry_enabled_default=False,
     ),
+    ParqetSensorEntityDescription(
+        key="drawdown",
+        name="Drawdown",
+        icon="mdi:trending-down",
+        native_unit_of_measurement="%",
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        is_percentage=True,
+        custom_value_fn=_drawdown_value,
+    ),
 ]
 
 ALL_SENSORS = CORE_SENSORS + DETAILED_SENSORS + EXTENDED_SENSORS
@@ -725,9 +793,11 @@ class ParqetSensor(ParqetEntity, SensorEntity):
                 return None
             return desc.ext_attrs_fn(self.coordinator.ext_data, self.coordinator)
 
-        if desc.key != "total_value":
-            return None
         if self.coordinator.data is None:
+            return None
+        if desc.key == "drawdown":
+            return _drawdown_attrs(self.coordinator.data)
+        if desc.key != "total_value":
             return None
 
         holdings = self.coordinator.data.get("holdings", [])
@@ -753,12 +823,29 @@ class ParqetSensor(ParqetEntity, SensorEntity):
             for h in sorted_holdings[:5]
         ]
 
+        latest_chart = _latest_chart_values(self.coordinator.data)
+        meta = (
+            (self.coordinator.config_entry.data.get("portfolio_meta") or {}).get(
+                self._portfolio_id, {}
+            )
+            if getattr(self.coordinator, "config_entry", None)
+            else {}
+        )
         return {
             "entry_id": self._entry_id,
             "portfolio_id": self._portfolio_id,
             "holdings_count": len(sorted_holdings),
             "top_holdings": top,
             "interval": self.coordinator.interval,
+            "calculation_method": meta.get("calculation_method"),
+            "distinct_brokers": meta.get("distinct_brokers"),
+            "chart_points_count": len(_chart_points(self.coordinator.data)),
+            "capital_history_latest": round(float(latest_chart["capitalHistory"]), 2)
+            if isinstance(latest_chart.get("capitalHistory"), (int, float))
+            else None,
+            "drawdown_latest": round(float(latest_chart["drawdown"]), 2)
+            if isinstance(latest_chart.get("drawdown"), (int, float))
+            else None,
         }
 
 
