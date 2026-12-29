@@ -36,12 +36,6 @@ CONF_CURRENCY = "currency"
 CONF_USER_ID = "user_id"
 CONF_PORTFOLIO_IDS = "portfolio_ids"
 CONF_PORTFOLIO_META = "portfolio_meta"
-CONF_ENTRY_TYPE = "entry_type"
-CONF_SOURCE_ENTRY_IDS = "source_entry_ids"
-ENTRY_TYPE_ACCOUNT = "account"
-ENTRY_TYPE_COMBINED = "combined"
-COMBINED_UNIQUE_ID = "combined_accounts"
-SIGNAL_ACCOUNTS_UPDATED = f"{DOMAIN}_accounts_updated"
 
 # Options
 CONF_INTERVAL = "interval"
@@ -56,3 +50,14 @@ DEFAULT_SNAPSHOT_HOUR = 22
 DEFAULT_SNAPSHOT_MINUTE = 0
 DEFAULT_SNAPSHOT_WEEKDAYS_ONLY = True
 SNAPSHOT_RETENTION_DAYS = 7
+
+# Extended holding/activity options (opt-in)
+CONF_EXCLUDE_ISINS = "exclude_isins"
+CONF_FETCH_ACTIVITIES = "fetch_activities"
+CONF_ACTIVITIES_INTERVAL = "activities_interval"
+CONF_INCLUDE_SOLD_UNREALIZED = "include_sold_unrealized"
+DEFAULT_EXCLUDE_ISINS = ""
+DEFAULT_FETCH_ACTIVITIES = False
+DEFAULT_ACTIVITIES_INTERVAL_MIN = 60
+MIN_ACTIVITIES_INTERVAL_MIN = 15
+DEFAULT_INCLUDE_SOLD_UNREALIZED = True

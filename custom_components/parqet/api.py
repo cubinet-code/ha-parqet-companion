@@ -287,6 +287,36 @@ class ParqetApiClient:
         )
 
 
+    async def async_get_all_activities(
+        self,
+        portfolio_id: str,
+        *,
+        activity_type: list[str] | None = None,
+        page_size: int = 100,
+        max_pages: int = 50,
+    ) -> list[dict[str, Any]]:
+        """Fetch all pages of /portfolios/{id}/activities via cursor pagination."""
+        all_items: list[dict[str, Any]] = []
+        cursor: str | None = None
+        seen_cursors: set[str] = set()
+
+        for _ in range(max_pages):
+            page = await self.async_get_activities(
+                portfolio_id,
+                activity_type=activity_type,
+                limit=page_size,
+                cursor=cursor,
+            )
+            items = page.get("activities") or []
+            all_items.extend(items)
+            next_cursor = page.get("cursor") or page.get("nextCursor")
+            if not next_cursor or next_cursor in seen_cursors or not items:
+                break
+            seen_cursors.add(next_cursor)
+            cursor = next_cursor
+
+        return all_items
+
 def _failing_url(err: aiohttp.ClientError) -> str | None:
     """Best-effort extraction of the URL path that produced an aiohttp error.
 

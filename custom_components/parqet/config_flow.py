@@ -61,6 +61,15 @@ from .const import (
     INTERVALS,
     MIN_SCAN_INTERVAL_MIN,
     SCOPES,
+    CONF_ACTIVITIES_INTERVAL,
+    CONF_EXCLUDE_ISINS,
+    CONF_FETCH_ACTIVITIES,
+    CONF_INCLUDE_SOLD_UNREALIZED,
+    DEFAULT_ACTIVITIES_INTERVAL_MIN,
+    DEFAULT_EXCLUDE_ISINS,
+    DEFAULT_FETCH_ACTIVITIES,
+    DEFAULT_INCLUDE_SOLD_UNREALIZED,
+    MIN_ACTIVITIES_INTERVAL_MIN,
 )
 from .oauth import create_parqet_oauth_implementation
 from .rate_limit import async_get_rate_limit_state
@@ -528,9 +537,7 @@ class ParqetOptionsFlowHandler(OptionsFlow):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Manage account options or Combined source selection."""
-        if self.config_entry.data.get(CONF_ENTRY_TYPE) == ENTRY_TYPE_COMBINED:
-            return await self.async_step_combined(user_input)
+        """Manage the options."""
         if user_input is not None:
             return self.async_create_entry(data=user_input)
 
@@ -552,6 +559,18 @@ class ParqetOptionsFlowHandler(OptionsFlow):
         current_snapshot_weekdays_only = self.config_entry.options.get(
             CONF_SNAPSHOT_WEEKDAYS_ONLY, DEFAULT_SNAPSHOT_WEEKDAYS_ONLY
         )
+        current_exclude_isins = self.config_entry.options.get(
+            CONF_EXCLUDE_ISINS, DEFAULT_EXCLUDE_ISINS
+        )
+        current_fetch_activities = self.config_entry.options.get(
+            CONF_FETCH_ACTIVITIES, DEFAULT_FETCH_ACTIVITIES
+        )
+        current_activities_interval = self.config_entry.options.get(
+            CONF_ACTIVITIES_INTERVAL, DEFAULT_ACTIVITIES_INTERVAL_MIN
+        )
+        current_include_sold_unrealized = self.config_entry.options.get(
+            CONF_INCLUDE_SOLD_UNREALIZED, DEFAULT_INCLUDE_SOLD_UNREALIZED
+        )
 
         interval_options = {v: v.upper() for v in INTERVALS}
 
@@ -565,6 +584,23 @@ class ParqetOptionsFlowHandler(OptionsFlow):
                     vol.Required(
                         CONF_SCAN_INTERVAL, default=current_scan
                     ): vol.All(vol.Coerce(int), vol.Range(min=MIN_SCAN_INTERVAL_MIN)),
+                    vol.Optional(
+                        CONF_EXCLUDE_ISINS,
+                        default="",
+                        description={"suggested_value": current_exclude_isins},
+                    ): str,
+                    vol.Optional(
+                        CONF_FETCH_ACTIVITIES, default=current_fetch_activities
+                    ): bool,
+                    vol.Optional(
+                        CONF_ACTIVITIES_INTERVAL, default=current_activities_interval
+                    ): vol.All(
+                        vol.Coerce(int), vol.Range(min=MIN_ACTIVITIES_INTERVAL_MIN)
+                    ),
+                    vol.Optional(
+                        CONF_INCLUDE_SOLD_UNREALIZED,
+                        default=current_include_sold_unrealized,
+                    ): bool,
                     vol.Optional(
                         CONF_SNAPSHOT_ENABLED, default=current_snapshot_enabled
                     ): bool,
@@ -580,46 +616,4 @@ class ParqetOptionsFlowHandler(OptionsFlow):
                     ): bool,
                 }
             ),
-        )
-
-    async def async_step_combined(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Update the selected account sources for a Combined entry."""
-        account_entries = _account_entries(self.hass)
-        valid_ids = {entry.entry_id for entry in account_entries}
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            source_ids = list(user_input.get(CONF_SOURCE_ENTRY_IDS, []))
-            if len(source_ids) < 2 or not set(source_ids).issubset(valid_ids):
-                errors["base"] = "at_least_two_sources"
-            else:
-                currency = _combined_currency(account_entries, source_ids)
-                if currency is None:
-                    errors["base"] = "mixed_currency"
-                else:
-                    return self.async_create_entry(
-                        data={
-                            CONF_SOURCE_ENTRY_IDS: source_ids,
-                            CONF_CURRENCY: currency,
-                        }
-                    )
-
-        return self.async_show_form(
-            step_id="combined",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(
-                        CONF_SOURCE_ENTRY_IDS,
-                        default=self.config_entry.options.get(
-                            CONF_SOURCE_ENTRY_IDS,
-                            self.config_entry.data.get(
-                                CONF_SOURCE_ENTRY_IDS,
-                                [entry.entry_id for entry in account_entries],
-                            ),
-                        ),
-                    ): _combined_source_selector(account_entries)
-                }
-            ),
-            errors=errors,
         )

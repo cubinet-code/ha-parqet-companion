@@ -63,7 +63,11 @@
           "snapshot_enabled": "Enable daily snapshots",
           "snapshot_hour": "Snapshot hour (0-23)",
           "snapshot_minute": "Snapshot minute (0-59)",
-          "snapshot_weekdays_only": "Weekdays only (Mo-Fr) — skips weekends, Monday uses Friday's snapshot"
+          "snapshot_weekdays_only": "Weekdays only (Mo-Fr) — skips weekends, Monday uses Friday's snapshot",
+          "exclude_isins": "Excluded ISINs / holding IDs (comma-separated)",
+          "fetch_activities": "Fetch activities (exact cashflow & fee split)",
+          "activities_interval": "Activities refresh interval (minutes)",
+          "include_sold_unrealized": "Include unrealized residuals of sold positions"
         }
       },
       "combined": {
@@ -87,31 +91,152 @@
   },
   "entity": {
     "calendar": {
-      "activities": { "name": "Activities" }
+      "activities": {
+        "name": "Activities"
+      }
     },
     "sensor": {
-      "total_value": { "name": "Total value" },
-      "xirr": { "name": "XIRR" },
-      "ttwror": { "name": "TTWROR" },
-      "unrealized_gain": { "name": "Unrealized gain" },
-      "realized_gain": { "name": "Realized gain" },
-      "dividends": { "name": "Dividends" },
-      "fees": { "name": "Fees" },
-      "taxes": { "name": "Taxes" },
-      "valuation_start": { "name": "Valuation at interval start" },
-      "unrealized_gain_net": { "name": "Unrealized gain (net)" },
-      "unrealized_return_gross": { "name": "Unrealized return (gross)" },
-      "unrealized_return_net": { "name": "Unrealized return (net)" },
-      "realized_gain_net": { "name": "Realized gain (net)" },
-      "realized_return_gross": { "name": "Realized return (gross)" },
-      "realized_return_net": { "name": "Realized return (net)" },
-      "dividends_net": { "name": "Dividends (net)" },
-      "dividends_taxes": { "name": "Dividend taxes" },
-      "dividends_fees": { "name": "Dividend fees" },
-      "holdings_count": { "name": "Holdings count" },
-      "net_allocation": { "name": "Net allocation" },
-      "positive_allocation": { "name": "Positive allocation" },
-      "negative_allocation": { "name": "Negative allocation" }
+      "total_value": {
+        "name": "Total value"
+      },
+      "xirr": {
+        "name": "XIRR"
+      },
+      "ttwror": {
+        "name": "TTWROR"
+      },
+      "unrealized_gain": {
+        "name": "Unrealized gain"
+      },
+      "realized_gain": {
+        "name": "Realized gain"
+      },
+      "dividends": {
+        "name": "Dividends"
+      },
+      "fees": {
+        "name": "Fees"
+      },
+      "taxes": {
+        "name": "Taxes"
+      },
+      "valuation_start": {
+        "name": "Valuation at interval start"
+      },
+      "unrealized_gain_net": {
+        "name": "Unrealized gain (net)"
+      },
+      "unrealized_return_gross": {
+        "name": "Unrealized return (gross)"
+      },
+      "unrealized_return_net": {
+        "name": "Unrealized return (net)"
+      },
+      "realized_gain_net": {
+        "name": "Realized gain (net)"
+      },
+      "realized_return_gross": {
+        "name": "Realized return (gross)"
+      },
+      "realized_return_net": {
+        "name": "Realized return (net)"
+      },
+      "dividends_net": {
+        "name": "Dividends (net)"
+      },
+      "dividends_taxes": {
+        "name": "Dividend taxes"
+      },
+      "dividends_fees": {
+        "name": "Dividend fees"
+      },
+      "holdings_count": {
+        "name": "Holdings count"
+      },
+      "net_allocation": {
+        "name": "Net allocation"
+      },
+      "positive_allocation": {
+        "name": "Positive allocation"
+      },
+      "negative_allocation": {
+        "name": "Negative allocation"
+      },
+      "ex_total_value": {
+        "name": "Total value (excluded filtered)"
+      },
+      "ex_purchase_value": {
+        "name": "Open cost basis (excluded filtered)"
+      },
+      "ex_valuation_start": {
+        "name": "Valuation at start (excluded filtered)"
+      },
+      "ex_holdings_count": {
+        "name": "Active holdings (excluded filtered)"
+      },
+      "ex_realized_gain": {
+        "name": "Realized gain (excluded filtered)"
+      },
+      "ex_realized_gain_net": {
+        "name": "Realized gain net (excluded filtered)"
+      },
+      "ex_realized_return_gross": {
+        "name": "Realized return gross (excluded filtered)"
+      },
+      "ex_realized_return_net": {
+        "name": "Realized return net (excluded filtered)"
+      },
+      "ex_unrealized_gain": {
+        "name": "Unrealized gain (excluded filtered)"
+      },
+      "ex_unrealized_gain_net": {
+        "name": "Unrealized gain net (excluded filtered)"
+      },
+      "ex_unrealized_return_gross": {
+        "name": "Unrealized return gross (excluded filtered)"
+      },
+      "ex_unrealized_return_net": {
+        "name": "Unrealized return net (excluded filtered)"
+      },
+      "ex_total_gain_net": {
+        "name": "Total gain net (excluded filtered)"
+      },
+      "ex_dividends": {
+        "name": "Dividends (excluded filtered)"
+      },
+      "ex_dividends_net": {
+        "name": "Dividends net (excluded filtered)"
+      },
+      "ex_fees": {
+        "name": "Fees (excluded filtered)"
+      },
+      "ex_taxes": {
+        "name": "Taxes (excluded filtered)"
+      },
+      "cf_net_gross": {
+        "name": "Net cashflow gross (activities)"
+      },
+      "cf_net_net": {
+        "name": "Net cashflow net (activities)"
+      },
+      "cf_ex_net_gross": {
+        "name": "Net cashflow gross (excluded filtered)"
+      },
+      "cf_ex_net_net": {
+        "name": "Net cashflow net (excluded filtered)"
+      },
+      "cf_all_fees": {
+        "name": "Activity fees total"
+      },
+      "cf_ex_fees": {
+        "name": "Activity fees (excluded filtered)"
+      },
+      "holdings_details": {
+        "name": "Holdings details"
+      },
+      "excluded_holding": {
+        "name": "Excluded {token}"
+      }
     }
   },
   "selector": {

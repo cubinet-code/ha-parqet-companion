@@ -10,21 +10,17 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass, field
-from typing import Any
 
 import aiohttp
-from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import (
     ConfigEntryAuthFailed,
     ConfigEntryError,
     ConfigEntryNotReady,
 )
 from homeassistant.helpers import aiohttp_client, config_entry_oauth2_flow
-from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .api import (
     ParqetApiClient,
@@ -34,8 +30,10 @@ from .api import (
     is_token_endpoint_reauth_error,
 )
 from .const import (
-    COMBINED_UNIQUE_ID,
-    CONF_ENTRY_TYPE,
+    CONF_ACTIVITIES_INTERVAL,
+    CONF_EXCLUDE_ISINS,
+    CONF_FETCH_ACTIVITIES,
+    CONF_INCLUDE_SOLD_UNREALIZED,
     CONF_INTERVAL,
     CONF_PORTFOLIO_META,
     CONF_SCAN_INTERVAL,
@@ -43,20 +41,21 @@ from .const import (
     CONF_SNAPSHOT_HOUR,
     CONF_SNAPSHOT_MINUTE,
     CONF_SNAPSHOT_WEEKDAYS_ONLY,
+    DEFAULT_ACTIVITIES_INTERVAL_MIN,
+    DEFAULT_EXCLUDE_ISINS,
+    DEFAULT_FETCH_ACTIVITIES,
+    DEFAULT_INCLUDE_SOLD_UNREALIZED,
     DEFAULT_INTERVAL,
     DEFAULT_SNAPSHOT_HOUR,
     DEFAULT_SNAPSHOT_MINUTE,
     DEFAULT_SNAPSHOT_WEEKDAYS_ONLY,
     DOMAIN,
-    ENTRY_TYPE_COMBINED,
-    SIGNAL_ACCOUNTS_UPDATED,
 )
 from .coordinator import ParqetDataUpdateCoordinator
 from .frontend import async_register_frontend
 from .migration import async_migrate_entry as async_migrate_entry
 from .oauth import create_parqet_oauth_implementation
 from .portfolio_sync import async_reconcile_portfolios
-from .rate_limit import async_get_rate_limit_state
 from .services import async_register_services
 from .snapshot import SnapshotManager
 from .snapshot_ws import async_register_snapshot_ws
@@ -65,7 +64,6 @@ from .websocket_api import async_register_websocket_api
 _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.CALENDAR]
-COMBINED_PLATFORMS: list[Platform] = [Platform.SENSOR]
 
 
 @dataclass
@@ -80,63 +78,9 @@ class ParqetAccountRuntime:
     api: ParqetApiClient
     coordinators: dict[str, ParqetDataUpdateCoordinator] = field(default_factory=dict)
     snapshot_managers: dict[str, SnapshotManager] = field(default_factory=dict)
-    # On-demand `/performance` responses keyed by (portfolio ids, interval).
-    # Lives on the runtime so HA's own lifecycle invalidates it: the runtime is
-    # discarded on unload and reload, and a Combined request reuses each
-    # source's entry here rather than needing a second, global cache.
-    performance_cache: dict[
-        tuple[tuple[str, ...], str], tuple[float, dict[str, Any]]
-    ] = field(default_factory=dict)
 
 
-@dataclass
-class ParqetCombinedRuntime:
-    """Runtime marker for the HA-owned Combined config entry."""
-
-
-type ParqetRuntime = ParqetAccountRuntime | ParqetCombinedRuntime
-type ParqetConfigEntry = ConfigEntry[ParqetRuntime]
-
-
-def _migrate_combined_registry_ownership(
-    hass: HomeAssistant,
-    entry: ParqetConfigEntry,
-) -> None:
-    """Move legacy aggregate registry records to the explicit Combined entry."""
-    device_registry = dr.async_get(hass)
-    device = device_registry.async_get_device(
-        identifiers={(DOMAIN, COMBINED_UNIQUE_ID)}
-    )
-    if device is None:
-        # No legacy aggregate device means there is nothing to re-own; the
-        # aggregate entities have always lived on it.
-        return
-
-    entity_registry = er.async_get(hass)
-    unique_id_prefix = f"{COMBINED_UNIQUE_ID}_"
-    for registry_entry in er.async_entries_for_device(
-        entity_registry, device.id, include_disabled_entities=True
-    ):
-        if (
-            registry_entry.platform == DOMAIN
-            and registry_entry.unique_id.startswith(unique_id_prefix)
-            and registry_entry.config_entry_id != entry.entry_id
-        ):
-            entity_registry.async_update_entity(
-                registry_entry.entity_id,
-                config_entry_id=entry.entry_id,
-            )
-
-    if entry.entry_id not in device.config_entries:
-        device_registry.async_update_device(
-            device.id,
-            add_config_entry_id=entry.entry_id,
-        )
-    for old_entry_id in device.config_entries - {entry.entry_id}:
-        device_registry.async_update_device(
-            device.id,
-            remove_config_entry_id=old_entry_id,
-        )
+type ParqetConfigEntry = ConfigEntry[ParqetAccountRuntime]
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
@@ -163,14 +107,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 async def async_setup_entry(
     hass: HomeAssistant, entry: ParqetConfigEntry
 ) -> bool:
-    """Set up Parqet from an account or Combined config entry."""
-    if entry.data.get(CONF_ENTRY_TYPE) == ENTRY_TYPE_COMBINED:
-        _migrate_combined_registry_ownership(hass, entry)
-        entry.runtime_data = ParqetCombinedRuntime()
-        await hass.config_entries.async_forward_entry_setups(entry, COMBINED_PLATFORMS)
-        entry.async_on_unload(entry.add_update_listener(_async_update_listener))
-        return True
-
+    """Set up Parqet from an account-scoped config entry."""
     try:
         implementation = (
             await config_entry_oauth2_flow.async_get_config_entry_implementation(
@@ -200,11 +137,7 @@ async def async_setup_entry(
         raise ConfigEntryNotReady(f"Failed to refresh token: {err}") from err
 
     session = aiohttp_client.async_get_clientsession(hass)
-    api = ParqetApiClient(
-        session,
-        oauth_session=oauth_session,
-        rate_limit=async_get_rate_limit_state(hass),
-    )
+    api = ParqetApiClient(session, oauth_session=oauth_session)
 
     # Must run before coordinator construction so we don't build coordinators
     # for portfolios that are about to be pruned.
@@ -229,6 +162,16 @@ async def async_setup_entry(
     )
     interval = entry.options.get(CONF_INTERVAL, DEFAULT_INTERVAL)
     scan_interval_min = entry.options.get(CONF_SCAN_INTERVAL)
+    exclude_isins = entry.options.get(CONF_EXCLUDE_ISINS, DEFAULT_EXCLUDE_ISINS)
+    fetch_activities = entry.options.get(
+        CONF_FETCH_ACTIVITIES, DEFAULT_FETCH_ACTIVITIES
+    )
+    activities_interval_min = entry.options.get(
+        CONF_ACTIVITIES_INTERVAL, DEFAULT_ACTIVITIES_INTERVAL_MIN
+    )
+    include_sold_unrealized = entry.options.get(
+        CONF_INCLUDE_SOLD_UNREALIZED, DEFAULT_INCLUDE_SOLD_UNREALIZED
+    )
 
     runtime = ParqetAccountRuntime(api=api)
     for portfolio_id in portfolio_ids:
@@ -241,6 +184,10 @@ async def async_setup_entry(
             interval,
             scan_interval_min,
             config_entry=entry,
+            exclude_isins=exclude_isins,
+            fetch_activities=fetch_activities,
+            activities_interval_min=activities_interval_min,
+            include_sold_unrealized=include_sold_unrealized,
         )
 
     # All coordinators share one OAuth2Session; refresh races are serialised by
@@ -288,12 +235,6 @@ async def async_setup_entry(
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
-    @callback
-    def _notify_combined_when_loaded() -> None:
-        if entry.state is ConfigEntryState.LOADED:
-            async_dispatcher_send(hass, SIGNAL_ACCOUNTS_UPDATED, None)
-
-    entry.async_on_unload(entry.async_on_state_change(_notify_combined_when_loaded))
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
     return True
@@ -310,19 +251,9 @@ async def async_unload_entry(
     hass: HomeAssistant, entry: ParqetConfigEntry
 ) -> bool:
     """Unload a Parqet config entry."""
-    is_combined = entry.data.get(CONF_ENTRY_TYPE) == ENTRY_TYPE_COMBINED
     runtime = entry.runtime_data
-    if isinstance(runtime, ParqetAccountRuntime):
+    if runtime is not None:
         for snapshot_mgr in runtime.snapshot_managers.values():
             await snapshot_mgr.async_teardown()
 
-    platforms = COMBINED_PLATFORMS if is_combined else PLATFORMS
-    unload_ok = await hass.config_entries.async_unload_platforms(entry, platforms)
-    if unload_ok and not is_combined:
-        # HA only flips this entry to NOT_LOADED (and drops `runtime_data`)
-        # *after* this coroutine returns, so the Combined sensors would still
-        # read it as a loaded source and publish a stale total. Name the entry
-        # that is going away so they can exclude it right now.
-        async_dispatcher_send(hass, SIGNAL_ACCOUNTS_UPDATED, entry.entry_id)
-
-    return unload_ok
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
