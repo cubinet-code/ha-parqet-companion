@@ -78,6 +78,7 @@ class ParqetAccountRuntime:
     api: ParqetApiClient
     coordinators: dict[str, ParqetDataUpdateCoordinator] = field(default_factory=dict)
     snapshot_managers: dict[str, SnapshotManager] = field(default_factory=dict)
+    performance_cache: dict[tuple[tuple[str, ...], str], tuple[float, dict[str, Any]]] = field(default_factory=dict)
 
 
 type ParqetConfigEntry = ConfigEntry[ParqetAccountRuntime]
