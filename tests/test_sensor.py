@@ -408,3 +408,128 @@ class TestHistoryStatistics:
         assert state.attributes["unit_of_measurement"] == MOCK_CURRENCY
         assert state.attributes["state_class"] == "measurement"
         assert "device_class" not in state.attributes
+
+
+class TestDrawdownSensor:
+    """Tests for the chart-derived drawdown sensor and custom_attrs_fn hook."""
+
+    def test_drawdown_description_is_excluded_from_aggregates(self) -> None:
+        """Drawdown is a percentage and must stay out of combined totals."""
+        from homeassistant.components.sensor import SensorStateClass
+
+        desc = next(d for d in ALL_SENSORS if d.key == "drawdown")
+        assert desc.is_percentage is True
+        assert desc.entity_registry_enabled_default is False
+        assert desc.device_class is None
+        assert desc.state_class is SensorStateClass.MEASUREMENT
+        assert "drawdown" not in {d.key for d in AGGREGATE_SENSORS}
+
+    def test_drawdown_sorts_by_date_and_mark_and_omits_ttwror(self) -> None:
+        """Same-day entries resolve deterministically without trusting list order."""
+        from custom_components.parqet.sensor import _drawdown_attrs, _drawdown_value
+
+        payload = {
+            "charts": [
+                {
+                    "date": "2026-12-16T00:00:00.000Z",
+                    "mark": "eod",
+                    "values": {
+                        "history": 90.0,
+                        "capitalHistory": 100.0,
+                        "perfHistory": -10.0,
+                        "perfHistoryUnrealized": -10.0,
+                        "ttwror": 5.0,
+                        "drawdown": -10.126,
+                    },
+                },
+                {
+                    "date": "2026-12-30T00:00:00.000Z",
+                    "mark": "most_recent",
+                    "values": {
+                        "history": 93.204,
+                        "capitalHistory": 100.004,
+                        "perfHistory": -6.796,
+                        "perfHistoryUnrealized": -3.954,
+                        "ttwror": 0,
+                        "drawdown": -6.814,
+                    },
+                },
+                {
+                    "date": "2026-12-30T00:00:00.000Z",
+                    "mark": "bod",
+                    "values": {
+                        "history": 92.0,
+                        "capitalHistory": 100.0,
+                        "perfHistory": -8.0,
+                        "perfHistoryUnrealized": -5.0,
+                        "ttwror": 0,
+                        "drawdown": -8.0,
+                    },
+                },
+            ]
+        }
+
+        assert _drawdown_value(payload) == -6.81
+        attrs = _drawdown_attrs(payload)
+        assert attrs == {
+            "chart_points_count": 3,
+            "max_drawdown": -10.13,
+            "max_drawdown_date": "2026-12-16T00:00:00.000Z",
+            "history_latest": 93.2,
+            "capital_history_latest": 100.0,
+            "perf_history_latest": -6.8,
+            "perf_history_unrealized_latest": -3.95,
+        }
+        assert "ttwror" not in attrs
+
+    def test_drawdown_handles_missing_and_invalid_values(self) -> None:
+        """Missing charts or boolean values must not crash or skew max_drawdown."""
+        from custom_components.parqet.sensor import _drawdown_attrs, _drawdown_value
+
+        assert _drawdown_value({}) is None
+        assert _drawdown_attrs({}) is None
+        assert _drawdown_attrs({"charts": []}) is None
+
+        bad = {
+            "charts": [
+                "not-a-dict",
+                {
+                    "date": "2026-12-30T00:00:00.000Z",
+                    "mark": "most_recent",
+                    "values": {"drawdown": True, "history": False},
+                },
+            ]
+        }
+        assert _drawdown_value(bad) is None
+        attrs = _drawdown_attrs(bad)
+        assert attrs is not None
+        assert attrs["chart_points_count"] == 1
+        assert attrs["max_drawdown"] is None
+        assert attrs["max_drawdown_date"] is None
+        assert attrs["history_latest"] is None
+
+    def test_custom_attrs_fn_runs_via_extra_state_attributes(self) -> None:
+        """ParqetSensor delegates extra attributes when custom_attrs_fn is set."""
+        from types import SimpleNamespace
+
+        from custom_components.parqet.sensor import ParqetSensor
+
+        desc = next(d for d in ALL_SENSORS if d.key == "drawdown")
+        fake = SimpleNamespace(
+            entity_description=desc,
+            coordinator=SimpleNamespace(data=None),
+        )
+        assert ParqetSensor.extra_state_attributes.fget(fake) is None
+
+        fake.coordinator.data = {
+            "charts": [
+                {
+                    "date": "2026-12-30T00:00:00.000Z",
+                    "mark": "most_recent",
+                    "values": {"drawdown": -2.5},
+                }
+            ]
+        }
+        attrs = ParqetSensor.extra_state_attributes.fget(fake)
+        assert attrs is not None
+        assert attrs["max_drawdown"] == -2.5

@@ -111,7 +111,8 @@
       "holdings_count": { "name": "Holdings count" },
       "net_allocation": { "name": "Net allocation" },
       "positive_allocation": { "name": "Positive allocation" },
-      "negative_allocation": { "name": "Negative allocation" }
+      "negative_allocation": { "name": "Negative allocation" },
+      "drawdown": { "name": "Drawdown" }
     }
   },
   "selector": {
