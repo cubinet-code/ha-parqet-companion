@@ -1,6 +1,5 @@
 [![GitHub Release](https://img.shields.io/github/v/release/cubinet-code/ha-parqet-companion?style=flat-square)](https://github.com/cubinet-code/ha-parqet-companion/releases)
-[![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg?style=flat-square)](https://hacs.xyz)
-[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.3%2B-blue.svg?style=flat-square)](https://www.home-assistant.io/)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.8%2B-blue.svg?style=flat-square)](https://www.home-assistant.io/)
 [![License: MIT](https://img.shields.io/github/license/cubinet-code/ha-parqet-companion?style=flat-square)](https://github.com/cubinet-code/ha-parqet-companion/blob/main/LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/cubinet-code/ha-parqet-companion/validate.yml?style=flat-square&label=CI)](https://github.com/cubinet-code/ha-parqet-companion/actions)
 
@@ -27,35 +26,29 @@ A Home Assistant integration for [Parqet](https://www.parqet.com) — the portfo
 - **Calendar entity** — portfolio activities (buy/sell/dividend) as calendar events
 - **Visual card editor** — configure everything through the HA UI
 - **On-demand data** — switch intervals and fetch fresh data via WebSocket API
+- **English and German** — integration and cards follow your Home Assistant language
 - **Diagnostics** — downloadable debug data with automatic token redaction
 
 > **Note:** The initial setup must be completed on a **desktop browser**. Mobile authorisation is not supported yet due to an API limitation in the OAuth redirect flow.
 
 ## Prerequisites
 
-- **Home Assistant** 2025.3 or newer
+- **Home Assistant** 2026.8 or newer
 - A **[Parqet](https://www.parqet.com) account** with at least one portfolio
 - Parqet Connect OAuth access (included with all Parqet accounts)
 
 ## Installation
 
-### HACS (Recommended)
+<!-- ha-marketplace:exclude-start -->
+### Marketplace (Home Assistant 2026.11 or newer)
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=cubinet-code&repository=ha-parqet-companion&category=integration)
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=cubinet-code&repository=ha-parqet-companion&category=integration)
 
-Or manually:
+Download **Parqet Companion** and restart Home Assistant.
 
-<details>
-<summary>Manual HACS steps</summary>
+### HACS (Home Assistant 2026.8 to 2026.10)
 
-1. Open HACS in your Home Assistant instance
-2. Click the three dots in the top right corner
-3. Select **Custom repositories**
-4. Add `cubinet-code/ha-parqet-companion` with category **Integration**
-5. Click **Download**
-6. Restart Home Assistant
-
-</details>
+The Marketplace replaced HACS in Home Assistant 2026.11. On older versions, [open this repository in HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=cubinet-code&repository=ha-parqet-companion&category=integration), download it and restart Home Assistant.
 
 ### Manual Installation
 
@@ -67,6 +60,7 @@ Or manually:
 3. Restart Home Assistant
 
 </details>
+<!-- ha-marketplace:exclude-end -->
 
 ### Configuration
 
@@ -111,11 +105,9 @@ v0.4 changes the integration's internal layout to **one ConfigEntry per Parqet a
 | **No re-authentication in most cases** | The freshest valid OAuth token across your old entries is kept. If no sibling token is still valid, a reauth flow starts automatically and you'll see a "Reconfigure required" banner. |
 | **New: "Reconfigure" action on the integration entry** | Lets you change which portfolios you track without removing/re-adding the integration. Also used to recover from portfolios deleted on Parqet's side. |
 
-If you previously installed **v0.4.0-beta.2 or v0.4.0-beta.3** before 2026-05-15, those release artifacts were broken (they contained v0.3.10 source code due to a release-pipeline bug). Redownload v0.4.0-beta.4 or later from HACS and restart HA to recover.
-
 ### Options
 
-After setup, click the gear icon on any portfolio entry to configure:
+After setup, click the gear icon on the Parqet account entry to configure:
 
 | Option | Default | Description |
 |--------|---------|-------------|
@@ -260,10 +252,9 @@ A standalone card that captures per-holding closing prices at a user-configured 
 
 ### Setup
 
-1. Go to **Settings > Integrations > Parqet > Configure**
+1. Go to **Settings** > **Devices & Services** > **Parqet Companion** and click the gear icon on the account entry
 2. Enable **Daily snapshots** and set your preferred snapshot time
-3. Restart Home Assistant
-4. Add the **Parqet Daily Snapshot** card to any dashboard
+3. Add the **Parqet Daily Snapshot** card to any dashboard
 
 Daily P&L is shown starting the day after the first snapshot is taken.
 
@@ -284,6 +275,7 @@ Daily P&L is shown starting the day after the first snapshot is taken.
 | `snapshot_enabled` | boolean | `false` | Enable daily snapshots |
 | `snapshot_hour` | number | `22` | Snapshot hour (0-23) |
 | `snapshot_minute` | number | `0` | Snapshot minute (0-59) |
+| `snapshot_weekdays_only` | boolean | `true` | Skip weekends; Monday compares with Friday |
 
 ## WebSocket API
 
@@ -407,6 +399,8 @@ logger:
     custom_components.parqet: debug
 ```
 
+Logs can contain portfolio names and IDs. Remove them before posting a log in a public issue.
+
 ### Common Issues
 
 | Issue | Solution |
@@ -414,20 +408,25 @@ logger:
 | "Missing configuration" during setup | Ensure you've restarted HA after installing the integration — OAuth registers on first load |
 | Sensors show "unavailable" | Check that your Parqet OAuth token hasn't expired; re-authenticate in integration settings |
 | Card shows "No Parqet portfolios found" | Ensure the integration is set up with at least one portfolio |
-| Performance/Holdings/Activities show blank on first load | Update to v0.3.5+ — all card views now load data via WebSocket on render |
 | Repair issue "Portfolio X removed from Parqet" | The portfolio was deleted on Parqet's side and has been pruned from the entry. Use **Reconfigure** on the integration entry to pick a different set of portfolios. |
-| Log: `Migration handler not found for entry … for parqet` | The integration code on disk is older than your stored ConfigEntry schema (typically after a downgrade). Re-install the latest release via HACS and restart HA. |
+| Log: `Migration handler not found for entry … for parqet` | The integration code on disk is older than your stored ConfigEntry schema (typically after a downgrade). Re-install the latest release and restart HA. |
 | "Reconfigure required for Parqet" banner appears repeatedly | Parqet rejected the stored refresh token (HTTP 4xx on `/oauth2/token`). Click the banner, complete the OAuth flow again, and the integration will resume normally. |
 
 ### Diagnostics
 
-Download diagnostic data from the device page (**Download diagnostics**). All OAuth tokens are automatically redacted.
+Download diagnostic data from the device page (**Download diagnostics**). Tokens, names, IDs and amounts are redacted automatically; only the structure, asset types and currencies stay visible.
 
-For card-loading issues ("custom element doesn't exist: parqet-companion-card", "Configuration error"), call the **Parqet: Dump diagnostics** service from **Developer Tools → Services**. It posts a snapshot of the frontend registration, Lovelace resources, and coordinator state as a persistent notification you can screenshot for support.
+For card-loading issues ("custom element doesn't exist: parqet-companion-card", "Configuration error"), call the **Parqet: Dump diagnostics** action from **Developer tools** > **Actions**. It posts a snapshot of the frontend registration, Lovelace resources, and coordinator state as a persistent notification you can screenshot for support.
+
+## Removal
+
+1. Go to **Settings** > **Devices & Services** > **Parqet Companion** and delete every Parqet entry
+2. Remove Parqet Companion from the Marketplace or HACS, or delete `config/custom_components/parqet` if you installed it manually
+3. Restart Home Assistant
 
 ## Contributing
 
-Contributions are welcome! This integration aims to become an official HA core integration.
+Contributions are welcome!
 
 ```bash
 # Clone
@@ -438,7 +437,7 @@ cd ha-parqet-companion
 npm install && npm run build
 
 # Python tests
-pip install pytest pytest-asyncio pytest-homeassistant-custom-component
+pip install pytest-homeassistant  # needs Python 3.14
 pytest tests/
 
 # Lint
@@ -449,22 +448,33 @@ ruff check custom_components/parqet/
 
 ```
 custom_components/parqet/
-├── __init__.py          # Entry point, OAuth, platform setup
+├── __init__.py          # Entry point, platform setup
 ├── api.py               # Async Parqet Connect API client
-├── calendar.py          # Calendar entity (activities as events)
-├── config_flow.py       # OAuth2 + PKCE + portfolio selection
+├── rate_limit.py        # Shared rate-limit handling
+├── oauth.py             # OAuth2 + PKCE client
+├── config_flow.py       # Account setup, portfolio selection, options
+├── migration.py         # Upgrade from the v0.3.x entry layout
+├── portfolio_sync.py    # Removes portfolios deleted on Parqet
 ├── coordinator.py       # DataUpdateCoordinator (polls every 15 min)
 ├── entity.py            # Shared base entity class
-├── sensor.py            # 22 sensor entities per portfolio
+├── sensor.py            # 22 sensors per portfolio, plus Combined sensors
+├── calendar.py          # Calendar entity (activities as events)
+├── snapshot.py          # Daily snapshot store
+├── snapshot_ws.py       # WebSocket commands for snapshots
+├── websocket_api.py     # WebSocket commands for the Lovelace cards
+├── services.py          # Dump diagnostics action
 ├── diagnostics.py       # Debug data export with token redaction
-├── websocket_api.py     # WebSocket commands for frontend card
+├── translations/        # English and German
 └── frontend/
     └── parqet-card.js   # Built Lovelace card bundle
 
-src/                     # TypeScript source for Lovelace card
-├── parqet-card.ts       # Main card (entity discovery, tabs, editor)
+src/                     # TypeScript source for the Lovelace cards
+├── parqet-card.ts       # Main card (tabs, editor)
+├── parqet-snapshot-card.ts  # Daily snapshot card
+├── discovery.ts         # Finds portfolios in the entity registry
+├── localize.ts          # English and German card texts
 ├── views/               # Performance, Holdings, Activities
-└── components/          # Donut chart, stacked bar, interval selector
+└── components/          # Donut chart, stacked bar, selectors
 ```
 
 ## License
