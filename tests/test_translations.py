@@ -38,7 +38,7 @@ def test_all_sensor_names_are_translated_to_german() -> None:
     english = _load(TRANSLATIONS / "en.json")["entity"]["sensor"]
     german = _load(TRANSLATIONS / "de.json")["entity"]["sensor"]
 
-    assert len(german) == 23
+    assert len(german) == 41
     assert german.keys() == english.keys()
     assert {
         key

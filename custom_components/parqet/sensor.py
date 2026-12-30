@@ -24,14 +24,19 @@ from .const import (
     COMBINED_UNIQUE_ID,
     CONF_CURRENCY,
     CONF_ENTRY_TYPE,
+    CONF_EXCLUDE_ISINS,
+    CONF_INCLUDE_SOLD_UNREALIZED,
     CONF_PORTFOLIO_META,
     CONF_SOURCE_ENTRY_IDS,
+    DEFAULT_EXCLUDE_ISINS,
+    DEFAULT_INCLUDE_SOLD_UNREALIZED,
     DOMAIN,
     ENTRY_TYPE_COMBINED,
     SIGNAL_ACCOUNTS_UPDATED,
 )
 from .coordinator import ParqetDataUpdateCoordinator
 from .entity import ParqetEntity
+from .metrics import build_holding_exclusions, parse_exclude_tokens
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -65,6 +70,13 @@ class ParqetSensorEntityDescription(SensorEntityDescription):
     )
     # Optional callable for derived extra state attributes.
     custom_attrs_fn: Callable[[dict[str, Any]], dict[str, Any] | None] | None = field(
+        default=None, repr=False
+    )
+    # Optional callables operating on precomputed holding-exclusion data.
+    ext_value_fn: Callable[[dict[str, Any]], float | int | None] | None = field(
+        default=None, repr=False
+    )
+    ext_attrs_fn: Callable[[dict[str, Any], str], dict[str, Any] | None] | None = field(
         default=None, repr=False
     )
 
@@ -408,6 +420,273 @@ DETAILED_SENSORS: list[ParqetSensorEntityDescription] = [
     ),
 ]
 
+class _ExclusionsCache:
+    """Single-slot cache sharing exclusion math across a portfolio's sensors."""
+
+    def __init__(self) -> None:
+        self._data: dict[str, Any] | None = None
+        self._key: tuple[tuple[str, ...], bool] | None = None
+        self._value: dict[str, Any] | None = None
+
+    def get(
+        self,
+        data: dict[str, Any],
+        *,
+        exclude_tokens: tuple[str, ...],
+        include_sold_unrealized: bool,
+    ) -> dict[str, Any]:
+        key = (exclude_tokens, include_sold_unrealized)
+        if self._data is data and self._key == key and self._value is not None:
+            return self._value
+        result = build_holding_exclusions(
+            data,
+            exclude_tokens=exclude_tokens,
+            include_sold_unrealized=include_sold_unrealized,
+        )
+        self._data = data
+        self._key = key
+        self._value = result
+        return result
+
+
+def _ex_total_attrs(ext: dict[str, Any], interval: str) -> dict[str, Any]:
+    ex = ext["ex"]
+    return {
+        "exclude_isins": ext["exclude_tokens"],
+        "excluded_active_count": ext["excluded_active_count"],
+        "include_sold_unrealized": ext["include_sold_unrealized"],
+        "holdings_count": ex["active_holdings_count"],
+        "sold_holdings_count": ex["sold_holdings_count"],
+        "sold_cost_basis": ex["sold_cost_basis"],
+        "top_holdings": ex["top_holdings"],
+        "interval": interval,
+    }
+
+
+def _holdings_details_attrs(ext: dict[str, Any], interval: str) -> dict[str, Any]:
+    return {
+        "interval": interval,
+        "exclude_isins": ext["exclude_tokens"],
+        "active_total_count": ext["active_total_count"],
+        "sold_total_count": ext["sold_total_count"],
+        "holdings_truncated_sold": ext["holdings_truncated_sold"],
+        "holdings_truncated": ext["holdings_truncated"],
+        "holdings": ext["holdings_records"],
+    }
+
+
+# Kept separate from ALL_SENSORS so Combined and per-account total devices only
+# aggregate unfiltered portfolio KPIs until cross-account exclusions exist.
+EXTENDED_SENSORS: list[ParqetSensorEntityDescription] = [
+    ParqetSensorEntityDescription(
+        key="ex_total_value",
+        translation_key="ex_total_value",
+        icon="mdi:filter-remove-outline",
+        is_monetary=True,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        value_path="",
+        ext_value_fn=lambda ext: _resolve_path(ext, "ex.total_value"),
+        ext_attrs_fn=_ex_total_attrs,
+        entity_registry_enabled_default=False,
+    ),
+    ParqetSensorEntityDescription(
+        key="ex_purchase_value",
+        translation_key="ex_purchase_value",
+        icon="mdi:basket-outline",
+        is_monetary=True,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        value_path="",
+        ext_value_fn=lambda ext: _resolve_path(ext, "ex.purchase_value"),
+        entity_registry_enabled_default=False,
+    ),
+    ParqetSensorEntityDescription(
+        key="ex_valuation_start",
+        translation_key="ex_valuation_start",
+        icon="mdi:cash-clock",
+        is_monetary=True,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        value_path="",
+        ext_value_fn=lambda ext: _resolve_path(ext, "ex.valuation_start"),
+        entity_registry_enabled_default=False,
+    ),
+    ParqetSensorEntityDescription(
+        key="ex_holdings_count",
+        translation_key="ex_holdings_count",
+        icon="mdi:format-list-numbered",
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+        value_path="",
+        ext_value_fn=lambda ext: _resolve_path(ext, "ex.active_holdings_count"),
+        entity_registry_enabled_default=False,
+    ),
+    ParqetSensorEntityDescription(
+        key="ex_realized_gain",
+        translation_key="ex_realized_gain",
+        icon="mdi:cash-check",
+        is_monetary=True,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        value_path="",
+        ext_value_fn=lambda ext: _resolve_path(ext, "ex.realized_gain_gross"),
+        entity_registry_enabled_default=False,
+    ),
+    ParqetSensorEntityDescription(
+        key="ex_realized_gain_net",
+        translation_key="ex_realized_gain_net",
+        icon="mdi:cash-check",
+        is_monetary=True,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        value_path="",
+        ext_value_fn=lambda ext: _resolve_path(ext, "ex.realized_gain_net"),
+        entity_registry_enabled_default=False,
+    ),
+    ParqetSensorEntityDescription(
+        key="ex_realized_return_gross",
+        translation_key="ex_realized_return_gross",
+        icon="mdi:percent-outline",
+        native_unit_of_measurement="%",
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        is_percentage=True,
+        value_path="",
+        ext_value_fn=lambda ext: _resolve_path(ext, "ex.realized_return_gross"),
+        entity_registry_enabled_default=False,
+    ),
+    ParqetSensorEntityDescription(
+        key="ex_realized_return_net",
+        translation_key="ex_realized_return_net",
+        icon="mdi:percent-outline",
+        native_unit_of_measurement="%",
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        is_percentage=True,
+        value_path="",
+        ext_value_fn=lambda ext: _resolve_path(ext, "ex.realized_return_net"),
+        entity_registry_enabled_default=False,
+    ),
+    ParqetSensorEntityDescription(
+        key="ex_unrealized_gain",
+        translation_key="ex_unrealized_gain",
+        icon="mdi:trending-up",
+        is_monetary=True,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        value_path="",
+        ext_value_fn=lambda ext: _resolve_path(ext, "ex.unrealized_gain_gross"),
+        entity_registry_enabled_default=False,
+    ),
+    ParqetSensorEntityDescription(
+        key="ex_unrealized_gain_net",
+        translation_key="ex_unrealized_gain_net",
+        icon="mdi:trending-up",
+        is_monetary=True,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        value_path="",
+        ext_value_fn=lambda ext: _resolve_path(ext, "ex.unrealized_gain_net"),
+        entity_registry_enabled_default=False,
+    ),
+    ParqetSensorEntityDescription(
+        key="ex_unrealized_return_gross",
+        translation_key="ex_unrealized_return_gross",
+        icon="mdi:percent-outline",
+        native_unit_of_measurement="%",
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        is_percentage=True,
+        value_path="",
+        ext_value_fn=lambda ext: _resolve_path(ext, "ex.unrealized_return_gross"),
+        entity_registry_enabled_default=False,
+    ),
+    ParqetSensorEntityDescription(
+        key="ex_unrealized_return_net",
+        translation_key="ex_unrealized_return_net",
+        icon="mdi:percent-outline",
+        native_unit_of_measurement="%",
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        is_percentage=True,
+        value_path="",
+        ext_value_fn=lambda ext: _resolve_path(ext, "ex.unrealized_return_net"),
+        entity_registry_enabled_default=False,
+    ),
+    ParqetSensorEntityDescription(
+        key="ex_total_gain_net",
+        translation_key="ex_total_gain_net",
+        icon="mdi:sigma",
+        is_monetary=True,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        value_path="",
+        ext_value_fn=lambda ext: _resolve_path(ext, "ex.total_gain_net"),
+        entity_registry_enabled_default=False,
+    ),
+    ParqetSensorEntityDescription(
+        key="ex_dividends",
+        translation_key="ex_dividends",
+        icon="mdi:cash-refund",
+        is_monetary=True,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        value_path="",
+        ext_value_fn=lambda ext: _resolve_path(ext, "ex.dividends_gross"),
+        entity_registry_enabled_default=False,
+    ),
+    ParqetSensorEntityDescription(
+        key="ex_dividends_net",
+        translation_key="ex_dividends_net",
+        icon="mdi:cash-refund",
+        is_monetary=True,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        value_path="",
+        ext_value_fn=lambda ext: _resolve_path(ext, "ex.dividends_net"),
+        ext_attrs_fn=lambda ext, _interval: {
+            "dividends_fees": _resolve_path(ext, "ex.dividends_fees"),
+            "dividends_taxes": _resolve_path(ext, "ex.dividends_taxes"),
+        },
+        entity_registry_enabled_default=False,
+    ),
+    ParqetSensorEntityDescription(
+        key="ex_fees",
+        translation_key="ex_fees",
+        icon="mdi:credit-card-outline",
+        is_monetary=True,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        value_path="",
+        ext_value_fn=lambda ext: _resolve_path(ext, "ex.fees"),
+        entity_registry_enabled_default=False,
+    ),
+    ParqetSensorEntityDescription(
+        key="ex_taxes",
+        translation_key="ex_taxes",
+        icon="mdi:receipt-text",
+        is_monetary=True,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        value_path="",
+        ext_value_fn=lambda ext: _resolve_path(ext, "ex.taxes"),
+        entity_registry_enabled_default=False,
+    ),
+    ParqetSensorEntityDescription(
+        key="holdings_details",
+        translation_key="holdings_details",
+        icon="mdi:table-large",
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+        value_path="",
+        ext_value_fn=lambda ext: _resolve_path(ext, "active_total_count"),
+        ext_attrs_fn=_holdings_details_attrs,
+        entity_registry_enabled_default=False,
+    ),
+]
+
+
 ALL_SENSORS = CORE_SENSORS + DETAILED_SENSORS
 
 # Aggregate sensors intentionally include only additive metrics. Percentages such
@@ -497,6 +776,7 @@ async def async_setup_entry(
     for portfolio_id, coordinator in runtime.coordinators.items():
         meta = portfolio_meta.get(portfolio_id, {})
         portfolio_name = meta.get("name", portfolio_id)
+        exclusions_cache = _ExclusionsCache()
         entities.extend(
             ParqetSensor(
                 coordinator,
@@ -505,8 +785,9 @@ async def async_setup_entry(
                 portfolio_id=portfolio_id,
                 portfolio_name=portfolio_name,
                 currency=coordinator.currency,
+                exclusions_cache=exclusions_cache,
             )
-            for description in ALL_SENSORS
+            for description in (*ALL_SENSORS, *EXTENDED_SENSORS)
         )
 
     if runtime.total_sources:
@@ -835,12 +1116,15 @@ class ParqetSensor(ParqetEntity, SensorEntity):
         portfolio_id: str,
         portfolio_name: str,
         currency: str,
+        exclusions_cache: _ExclusionsCache | None = None,
     ) -> None:
         """Initialize the sensor."""
         super().__init__(coordinator, entry, portfolio_id, portfolio_name)
         self.entity_description = description
 
+        self._entry = entry
         self._entry_id = entry.entry_id
+        self._exclusions_cache = exclusions_cache
         self._attr_unique_id = f"{portfolio_id}_{description.key}"
         self._attr_entity_registry_enabled_default = (
             description.entity_registry_enabled_default
@@ -849,13 +1133,37 @@ class ParqetSensor(ParqetEntity, SensorEntity):
         if description.is_monetary:
             self._attr_native_unit_of_measurement = currency
 
+    def _extended_data(self) -> dict[str, Any] | None:
+        if self.coordinator.data is None:
+            return None
+        options = self._entry.options
+        exclude_tokens = parse_exclude_tokens(options.get(CONF_EXCLUDE_ISINS, DEFAULT_EXCLUDE_ISINS))
+        include_sold = bool(
+            options.get(CONF_INCLUDE_SOLD_UNREALIZED, DEFAULT_INCLUDE_SOLD_UNREALIZED)
+        )
+        if self._exclusions_cache is not None:
+            return self._exclusions_cache.get(
+                self.coordinator.data,
+                exclude_tokens=exclude_tokens,
+                include_sold_unrealized=include_sold,
+            )
+        return build_holding_exclusions(
+            self.coordinator.data,
+            exclude_tokens=exclude_tokens,
+            include_sold_unrealized=include_sold,
+        )
+
     @property
-    def native_value(self) -> float | None:
+    def native_value(self) -> float | int | None:
         """Return the sensor value."""
         if self.coordinator.data is None:
             return None
 
         desc = self.entity_description
+
+        if desc.ext_value_fn is not None:
+            ext = self._extended_data()
+            return desc.ext_value_fn(ext) if ext is not None else None
 
         if desc.custom_value_fn is not None:
             return desc.custom_value_fn(self.coordinator.data)
@@ -867,6 +1175,13 @@ class ParqetSensor(ParqetEntity, SensorEntity):
         """Return extra attributes for sensors that expose derived metadata."""
         if self.coordinator.data is None:
             return None
+        if self.entity_description.ext_attrs_fn is not None:
+            ext = self._extended_data()
+            return (
+                self.entity_description.ext_attrs_fn(ext, self.coordinator.interval)
+                if ext is not None
+                else None
+            )
         if self.entity_description.custom_attrs_fn is not None:
             return self.entity_description.custom_attrs_fn(self.coordinator.data)
         if self.entity_description.key != "total_value":

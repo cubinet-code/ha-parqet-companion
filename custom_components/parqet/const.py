@@ -63,3 +63,11 @@ DEFAULT_SNAPSHOT_HOUR = 22
 DEFAULT_SNAPSHOT_MINUTE = 0
 DEFAULT_SNAPSHOT_WEEKDAYS_ONLY = True
 SNAPSHOT_RETENTION_DAYS = 7
+
+# Holding exclusion options (0 extra API calls — filters existing /performance data)
+CONF_EXCLUDE_ISINS = "exclude_isins"
+CONF_INCLUDE_SOLD_UNREALIZED = "include_sold_unrealized"
+DEFAULT_EXCLUDE_ISINS = ""
+# Sold holdings can retain tiny FX/rounding residuals in the API payload; keep
+# them out of open unrealized totals unless explicitly opted in.
+DEFAULT_INCLUDE_SOLD_UNREALIZED = False

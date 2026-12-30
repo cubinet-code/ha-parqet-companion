@@ -63,7 +63,9 @@
           "snapshot_enabled": "Tägliche Snapshots aktivieren",
           "snapshot_hour": "Snapshot-Stunde (0-23)",
           "snapshot_minute": "Snapshot-Minute (0-59)",
-          "snapshot_weekdays_only": "Nur werktags (Mo-Fr) — Wochenenden werden übersprungen, Montag nutzt Freitags-Snapshot"
+          "snapshot_weekdays_only": "Nur werktags (Mo-Fr) — Wochenenden werden übersprungen, Montag nutzt Freitags-Snapshot",
+          "exclude_isins": "Auszuschließende ISINs / Holding-IDs (kommagetrennt)",
+          "include_sold_unrealized": "Unrealisierte Restwerte verkaufter Positionen einrechnen"
         }
       },
       "combined": {
@@ -112,7 +114,25 @@
       "net_allocation": { "name": "Nettoallokation" },
       "positive_allocation": { "name": "Positive Allokation" },
       "negative_allocation": { "name": "Negative Allokation" },
-      "drawdown": { "name": "Drawdown" }
+      "drawdown": { "name": "Drawdown" },
+      "ex_total_value": { "name": "Gesamtwert (ohne Ausschluss)" },
+      "ex_purchase_value": { "name": "Einstandswert offen (ohne Ausschluss)" },
+      "ex_valuation_start": { "name": "Bewertung Intervallbeginn (ohne Ausschluss)" },
+      "ex_holdings_count": { "name": "Aktive Positionen (ohne Ausschluss)" },
+      "ex_realized_gain": { "name": "Realisierter Gewinn (ohne Ausschluss)" },
+      "ex_realized_gain_net": { "name": "Realisierter Gewinn netto (ohne Ausschluss)" },
+      "ex_realized_return_gross": { "name": "Realisierte Rendite brutto (ohne Ausschluss)" },
+      "ex_realized_return_net": { "name": "Realisierte Rendite netto (ohne Ausschluss)" },
+      "ex_unrealized_gain": { "name": "Unrealisierter Gewinn (ohne Ausschluss)" },
+      "ex_unrealized_gain_net": { "name": "Unrealisierter Gewinn netto (ohne Ausschluss)" },
+      "ex_unrealized_return_gross": { "name": "Unrealisierte Rendite brutto (ohne Ausschluss)" },
+      "ex_unrealized_return_net": { "name": "Unrealisierte Rendite netto (ohne Ausschluss)" },
+      "ex_total_gain_net": { "name": "Gesamtgewinn netto (ohne Ausschluss)" },
+      "ex_dividends": { "name": "Dividenden (ohne Ausschluss)" },
+      "ex_dividends_net": { "name": "Dividenden netto (ohne Ausschluss)" },
+      "ex_fees": { "name": "Gebühren (ohne Ausschluss)" },
+      "ex_taxes": { "name": "Steuern (ohne Ausschluss)" },
+      "holdings_details": { "name": "Positionen Details" }
     }
   },
   "selector": {

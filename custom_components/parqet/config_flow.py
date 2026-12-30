@@ -40,6 +40,8 @@ from .const import (
     COMBINED_UNIQUE_ID,
     CONF_CURRENCY,
     CONF_ENTRY_TYPE,
+    CONF_EXCLUDE_ISINS,
+    CONF_INCLUDE_SOLD_UNREALIZED,
     CONF_INTERVAL,
     CONF_PORTFOLIO_IDS,
     CONF_PORTFOLIO_META,
@@ -50,6 +52,8 @@ from .const import (
     CONF_SNAPSHOT_WEEKDAYS_ONLY,
     CONF_SOURCE_ENTRY_IDS,
     CONF_USER_ID,
+    DEFAULT_EXCLUDE_ISINS,
+    DEFAULT_INCLUDE_SOLD_UNREALIZED,
     DEFAULT_INTERVAL,
     DEFAULT_SCAN_INTERVAL_MIN,
     DEFAULT_SNAPSHOT_HOUR,
@@ -62,6 +66,7 @@ from .const import (
     MIN_SCAN_INTERVAL_MIN,
     SCOPES,
 )
+from .metrics import parse_exclude_tokens
 from .oauth import create_parqet_oauth_implementation
 from .rate_limit import async_get_rate_limit_state
 
@@ -532,7 +537,13 @@ class ParqetOptionsFlowHandler(OptionsFlowWithReload):
         if self.config_entry.data.get(CONF_ENTRY_TYPE) == ENTRY_TYPE_COMBINED:
             return await self.async_step_combined(user_input)
         if user_input is not None:
-            return self.async_create_entry(data=user_input)
+            normalized = dict(user_input)
+            # Store canonical uppercase comma-separated tokens so reopening
+            # the form reflects what the matcher actually uses.
+            normalized[CONF_EXCLUDE_ISINS] = ", ".join(
+                parse_exclude_tokens(normalized.get(CONF_EXCLUDE_ISINS))
+            )
+            return self.async_create_entry(data=normalized)
 
         current_interval = self.config_entry.options.get(
             CONF_INTERVAL, DEFAULT_INTERVAL
@@ -551,6 +562,12 @@ class ParqetOptionsFlowHandler(OptionsFlowWithReload):
         )
         current_snapshot_weekdays_only = self.config_entry.options.get(
             CONF_SNAPSHOT_WEEKDAYS_ONLY, DEFAULT_SNAPSHOT_WEEKDAYS_ONLY
+        )
+        current_exclude_isins = self.config_entry.options.get(
+            CONF_EXCLUDE_ISINS, DEFAULT_EXCLUDE_ISINS
+        )
+        current_include_sold_unrealized = self.config_entry.options.get(
+            CONF_INCLUDE_SOLD_UNREALIZED, DEFAULT_INCLUDE_SOLD_UNREALIZED
         )
 
         interval_options = {v: v.upper() for v in INTERVALS}
@@ -577,6 +594,13 @@ class ParqetOptionsFlowHandler(OptionsFlowWithReload):
                     vol.Optional(
                         CONF_SNAPSHOT_WEEKDAYS_ONLY,
                         default=current_snapshot_weekdays_only,
+                    ): bool,
+                    vol.Optional(
+                        CONF_EXCLUDE_ISINS, default=current_exclude_isins
+                    ): str,
+                    vol.Optional(
+                        CONF_INCLUDE_SOLD_UNREALIZED,
+                        default=current_include_sold_unrealized,
                     ): bool,
                 }
             ),

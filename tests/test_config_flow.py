@@ -14,8 +14,12 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.parqet.const import (
     CONF_CURRENCY,
     CONF_ENTRY_TYPE,
+    CONF_EXCLUDE_ISINS,
+    CONF_INCLUDE_SOLD_UNREALIZED,
+    CONF_INTERVAL,
     CONF_PORTFOLIO_IDS,
     CONF_PORTFOLIO_META,
+    CONF_SCAN_INTERVAL,
     CONF_SOURCE_ENTRY_IDS,
     DOMAIN,
     ENTRY_TYPE_COMBINED,
@@ -584,3 +588,31 @@ async def test_reconfigure_5xx_token_aborts_cannot_connect(
     )
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "cannot_connect"
+
+
+async def test_account_options_persist_exclusions(hass: HomeAssistant) -> None:
+    """Account options persist normalized exclusion tokens and sold-residual flag."""
+    entry = _add_account_entry(
+        hass,
+        title="Test Portfolio",
+        user_id="user_1",
+        portfolio_id="p1",
+        currency="EUR",
+    )
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "init"
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={
+            CONF_INTERVAL: "max",
+            CONF_SCAN_INTERVAL: 15,
+            CONF_EXCLUDE_ISINS: " de000a27z304 ; h_etf, DE000A27Z304 ",
+            CONF_INCLUDE_SOLD_UNREALIZED: True,
+        },
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options[CONF_EXCLUDE_ISINS] == "DE000A27Z304, H_ETF"
+    assert entry.options[CONF_INCLUDE_SOLD_UNREALIZED] is True
