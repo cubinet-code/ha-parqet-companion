@@ -460,6 +460,11 @@ class ParqetAggregateSensor(SensorEntity):
             self._remove_source_listener = None
 
     @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """Opt in to in-place renames; nothing here is keyed on the entity_id."""
+        super().async_entity_id_changed(old_entity_id)
+
+    @callback
     def _clear_coordinator_listeners(self) -> None:
         """Detach coordinator listeners."""
         for remove_listener in self._remove_listeners:

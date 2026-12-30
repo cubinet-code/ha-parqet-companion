@@ -68,7 +68,9 @@ async def async_reconcile_portfolios(
     # when the device is removed.
     registry = dr.async_get(hass)
     for pid in missing_ids:
-        device = registry.async_get_device(identifiers={(DOMAIN, pid)})
+        device = registry.async_get_device_by_identifier(
+            (DOMAIN, pid), entry.entry_id
+        )
         if device is not None:
             registry.async_remove_device(device.id)
 

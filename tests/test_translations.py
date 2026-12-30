@@ -9,7 +9,6 @@ from typing import Any
 
 ROOT = Path(__file__).parents[1]
 TRANSLATIONS = ROOT / "custom_components" / "parqet" / "translations"
-STRINGS = ROOT / "custom_components" / "parqet" / "strings.json"
 
 
 def _load(path: Path) -> dict[str, Any]:
@@ -28,7 +27,7 @@ def _leaf_paths(value: Any, prefix: tuple[str, ...] = ()) -> set[tuple[str, ...]
 
 def test_german_translation_matches_the_source_structure() -> None:
     """German must cover every Home Assistant translation key."""
-    source = _load(STRINGS)
+    source = _load(TRANSLATIONS / "en.json")
     german = _load(TRANSLATIONS / "de.json")
 
     assert _leaf_paths(german) == _leaf_paths(source)

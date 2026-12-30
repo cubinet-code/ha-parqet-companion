@@ -9,7 +9,7 @@ from unittest.mock import patch
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.parqet.const import (
     CONF_CURRENCY,
@@ -275,12 +275,11 @@ def test_reassociate_devices_moves_parqet_devices(
 
     parqet_after = registry.async_get(parqet_device.id)
     assert parqet_after is not None
-    assert target.entry_id in parqet_after.config_entries
-    assert source.entry_id not in parqet_after.config_entries
+    assert parqet_after.config_entry_id == target.entry_id
 
     foreign_after = registry.async_get(foreign_device.id)
     assert foreign_after is not None
-    assert source.entry_id in foreign_after.config_entries
+    assert foreign_after.config_entry_id == source.entry_id
 
 
 def test_reassociate_devices_same_entry_is_noop(
@@ -496,5 +495,4 @@ async def test_async_migrate_entry_reassociates_devices(
     after = registry.async_get(sibling_device.id)
     assert after is not None
     assert (DOMAIN, "p2") in after.identifiers
-    assert "a01" in after.config_entries
-    assert "a02" not in after.config_entries
+    assert after.config_entry_id == "a01"

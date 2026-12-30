@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from homeassistant.components.calendar import CalendarEntity, CalendarEvent
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
@@ -183,6 +183,11 @@ class ParqetActivityCalendar(ParqetEntity, CalendarEntity):
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
         await super().async_will_remove_from_hass()
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """Opt in to in-place renames; nothing here is keyed on the entity_id."""
+        super().async_entity_id_changed(old_entity_id)
 
     def _build_holdings_map(self) -> dict[str, str]:
         """Build a holding_id → display_name map from coordinator data."""

@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import aiohttp
 import pytest
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 from yarl import URL
 
 from custom_components.parqet.const import DOMAIN
@@ -80,35 +80,35 @@ MOCK_PERFORMANCE = {
                 "ttwror": 20.40,
             }
         },
-        "fees": {"inInterval": {"fees": 31118.37}},
-        "taxes": {"inInterval": {"taxes": 19220.49}},
+        "fees": {"inInterval": {"fees": 100.50}},
+        "taxes": {"inInterval": {"taxes": 200.50}},
         "unrealizedGains": {
             "inInterval": {
-                "gainGross": 138540.77,
-                "gainNet": 130000.00,
+                "gainGross": 1500.25,
+                "gainNet": 1200.00,
                 "returnGross": 0.12,
                 "returnNet": 0.10,
             }
         },
         "realizedGains": {
             "inInterval": {
-                "gainGross": 264456.98,
-                "gainNet": 250000.00,
+                "gainGross": 2500.75,
+                "gainNet": 2000.00,
                 "returnGross": 0.15,
                 "returnNet": 0.13,
             }
         },
         "dividends": {
             "inInterval": {
-                "gainGross": 6572.26,
-                "gainNet": 5500.00,
-                "taxes": 800.00,
-                "fees": 50.00,
+                "gainGross": 300.25,
+                "gainNet": 250.00,
+                "taxes": 40.00,
+                "fees": 10.00,
             }
         },
         "valuation": {
-            "atIntervalStart": 2900000.00,
-            "atIntervalEnd": 3047017.45,
+            "atIntervalStart": 9500.00,
+            "atIntervalEnd": 11000.50,
         },
     },
     "holdings": [

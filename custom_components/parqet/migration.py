@@ -182,28 +182,18 @@ def reassociate_devices_bulk(
     hass: HomeAssistant,
     moves: dict[str, str],
 ) -> int:
-    """Reassociate Parqet devices across many (from → to) entry pairs in one pass.
-
-    Scans the device registry once instead of per source entry — keeps migration
-    cost O(devices) rather than O(siblings * devices).
-    """
+    """Reassociate Parqet devices across many (from → to) entry pairs."""
     # Skip self-mappings; they would be no-ops anyway.
     real_moves = {src: dst for src, dst in moves.items() if src != dst}
     if not real_moves:
         return 0
     registry = dr.async_get(hass)
     moved = 0
-    for device in list(registry.devices.values()):
-        if not any(ident[0] == DOMAIN for ident in device.identifiers):
-            continue
-        # A device may belong to only one source entry in practice, but iterate
-        # so we cover the (unlikely) case of a device linked to multiple v1 siblings.
-        for src in device.config_entries & real_moves.keys():
-            registry.async_update_device(
-                device.id,
-                add_config_entry_id=real_moves[src],
-                remove_config_entry_id=src,
-            )
+    for src, dst in real_moves.items():
+        for device in dr.async_entries_for_config_entry(registry, src):
+            if not any(ident[0] == DOMAIN for ident in device.identifiers):
+                continue
+            registry.async_update_device(device.id, new_config_entry_id=dst)
             moved += 1
     return moved
 

@@ -11,17 +11,24 @@ import aiohttp
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.parqet import ParqetAccountRuntime
+from custom_components.parqet import (
+    ParqetAccountRuntime,
+    _migrate_combined_registry_ownership,
+    async_setup_entry,
+)
 from custom_components.parqet.const import (
     CONF_CURRENCY,
     CONF_ENTRY_TYPE,
+    CONF_INTERVAL,
     CONF_PORTFOLIO_IDS,
     CONF_PORTFOLIO_META,
+    CONF_SCAN_INTERVAL,
     CONF_SOURCE_ENTRY_IDS,
     DOMAIN,
     ENTRY_TYPE_COMBINED,
@@ -225,11 +232,10 @@ async def test_combined_entry_owns_device_and_survives_reload(
     assert hass.states.get(enabled_detail_entity.entity_id) is not None
 
     device_registry = dr.async_get(hass)
-    device = device_registry.async_get_device(
+    devices = device_registry.async_get_devices(
         identifiers={(DOMAIN, "combined_accounts")}
     )
-    assert device is not None
-    assert device.config_entries == {combined.entry_id}
+    assert [device.config_entry_id for device in devices] == [combined.entry_id]
     original_entity_id = entity_id
 
     assert await hass.config_entries.async_reload(combined.entry_id)
@@ -240,6 +246,93 @@ async def test_combined_entry_owns_device_and_survives_reload(
     ) == original_entity_id
     assert hass.states.get(original_entity_id) is not None
     assert hass.states.get(enabled_detail_entity.entity_id) is not None
+
+
+async def test_combined_entry_merges_legacy_devices_of_several_accounts(
+    hass: HomeAssistant,
+) -> None:
+    """One aggregate device per account collapses into the Combined entry's device."""
+    accounts = [
+        MockConfigEntry(domain=DOMAIN, unique_id=user, version=2)
+        for user in ("first_user", "second_user")
+    ]
+    combined = MockConfigEntry(domain=DOMAIN, unique_id="combined_accounts", version=2)
+    for entry in (*accounts, combined):
+        entry.add_to_hass(hass)
+
+    device_registry = dr.async_get(hass)
+    entity_registry = er.async_get(hass)
+    entity_ids = []
+    for account, key in zip(accounts, ("total_value", "dividends"), strict=True):
+        device = device_registry.async_get_or_create(
+            config_entry_id=account.entry_id,
+            identifiers={(DOMAIN, "combined_accounts")},
+        )
+        entity_ids.append(
+            entity_registry.async_get_or_create(
+                "sensor",
+                DOMAIN,
+                f"combined_accounts_{key}",
+                config_entry=account,
+                device_id=device.id,
+            ).entity_id
+        )
+
+    _migrate_combined_registry_ownership(hass, combined)
+    await hass.async_block_till_done()
+
+    devices = device_registry.async_get_devices(
+        identifiers={(DOMAIN, "combined_accounts")}
+    )
+    assert [device.config_entry_id for device in devices] == [combined.entry_id]
+    for entity_id in entity_ids:
+        registry_entry = entity_registry.async_get(entity_id)
+        assert registry_entry is not None
+        assert registry_entry.config_entry_id == combined.entry_id
+        assert registry_entry.device_id == devices[0].id
+
+
+async def test_only_option_changes_reload_the_entry(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+) -> None:
+    """A refreshed token must not reload the account; changed options must."""
+    with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        hass.config_entries.async_update_entry(
+            init_integration,
+            data={**init_integration.data, "token": {"access_token": "refreshed"}},
+        )
+        await hass.async_block_till_done()
+        reload.assert_not_called()
+        assert init_integration.update_listeners == []
+
+        result = await hass.config_entries.options.async_init(init_integration.entry_id)
+        await hass.config_entries.options.async_configure(
+            result["flow_id"],
+            user_input={CONF_INTERVAL: "ytd", CONF_SCAN_INTERVAL: 30},
+        )
+        await hass.async_block_till_done()
+
+    assert init_integration.options[CONF_INTERVAL] == "ytd"
+    reload.assert_called_once_with(init_integration.entry_id)
+
+
+async def test_v1_entry_awaiting_merge_is_not_set_up(
+    hass: HomeAssistant,
+) -> None:
+    """A v1 sibling waits for the primary to merge it, without calling Parqet."""
+    entry = MockConfigEntry(
+        domain=DOMAIN, unique_id=f"{MOCK_USER_ID}_{MOCK_PORTFOLIO_ID}", version=1
+    )
+    entry.add_to_hass(hass)
+
+    with (
+        patch("custom_components.parqet.ParqetApiClient") as api,
+        pytest.raises(ConfigEntryNotReady),
+    ):
+        await async_setup_entry(hass, entry)
+
+    api.assert_not_called()
 
 
 # ─── Setup-time reconciliation ─────────────────────────────────────────────────
