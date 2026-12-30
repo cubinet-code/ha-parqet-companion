@@ -203,6 +203,40 @@ describe('discoverPortfolios', () => {
     expect(result.portfolios).toEqual([]);
   });
 
+  describe('account total device', () => {
+    const entity = (device: string, uid: string, entry: string) => ({
+      state: makeState({ entity_id: `sensor.${device}`, attributes: { entry_id: entry } }),
+      entry: { entity_id: `sensor.${device}`, device_id: device, platform: 'parqet', unique_id: `${uid}_total_value` },
+    });
+    const all = [
+      entity('a', 'pa', 'entry_1'),
+      entity('b', 'pb', 'entry_1'),
+      entity('other', 'po', 'entry_2'),
+      entity('total', 'account_total_entry_1', 'entry_1'),
+    ];
+    const hass: Hass = {
+      states: Object.fromEntries(all.map((e) => [e.entry.entity_id, e.state])),
+      entities: Object.fromEntries(all.map((e) => [e.entry.entity_id, e.entry])),
+      devices: Object.fromEntries(all.map((e) => [e.entry.device_id, {
+        id: e.entry.device_id,
+        name: e.entry.device_id,
+        identifiers: [['parqet', e.entry.unique_id.replace('_total_value', '')] as [string, string]],
+      }])),
+      connection: { sendMessagePromise: async () => ({}) },
+    };
+
+    it('is not listed as a portfolio', () => {
+      expect(discoverPortfolios(hass).map((p) => p.portfolioId)).toEqual(['pa', 'pb', 'po']);
+    });
+
+    it('stands for all portfolios of its account when selected in a card', () => {
+      const result = discoverPortfoliosForCard(hass, 'total');
+      expect(result.portfolios.map((p) => p.portfolioId)).toEqual(['pa', 'pb']);
+      // false makes the card start on "All Portfolios" rather than the first one
+      expect(result.matchedConfiguredDevice).toBe(false);
+    });
+  });
+
   it('returns empty array when no parqet entities found', () => {
     const hass: Hass = {
       states: {},

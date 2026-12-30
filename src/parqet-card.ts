@@ -42,6 +42,12 @@ if (!w['customCards'].some((c: { type: string }) => c.type === 'parqet-companion
   });
 }
 
+interface PerformanceResponse {
+  performance: PortfolioPerformance;
+  holdings: Holding[];
+  currency?: string;
+}
+
 // ─── Card element ─────────────────────────────────────────────────────────────
 
 export class ParqetCompanionCard extends LitElement {
@@ -53,6 +59,7 @@ export class ParqetCompanionCard extends LitElement {
   @state() private _interval: IntervalValue = '1y';
   @state() private _perfData: PortfolioPerformance | null = null;
   @state() private _holdingsData: Holding[] = [];
+  @state() private _currency: string | null = null;
   @state() private _dataLoading = false;
   @state() private _dataError = '';
   @state() private _rateLimited = false;
@@ -74,7 +81,6 @@ export class ParqetCompanionCard extends LitElement {
       show_allocation_chart: true,
       show_logo: true,
       compact: false,
-      currency_symbol: '€',
       activities_limit: 25,
       ...config,
     };
@@ -235,7 +241,6 @@ export class ParqetCompanionCard extends LitElement {
       show_logo: true,
       compact: false,
       hide_header: false,
-      currency_symbol: '€',
       activities_limit: 25,
     };
   }
@@ -369,6 +374,7 @@ export class ParqetCompanionCard extends LitElement {
           .portfolio=${portfolio}
           .config=${this._config}
           .perfData=${this._perfData}
+          .currency=${this._currency}
           .loading=${this._dataLoading}
           .error=${this._dataError}
           .interval=${this._interval}
@@ -383,6 +389,7 @@ export class ParqetCompanionCard extends LitElement {
           .portfolio=${portfolio}
           .config=${this._config}
           .holdingsData=${this._holdingsData}
+          .currency=${this._currency}
           .loading=${this._dataLoading}
           .error=${this._dataError}
           .interval=${this._interval}
@@ -419,6 +426,7 @@ export class ParqetCompanionCard extends LitElement {
       const result = await this._fetchPerformanceAndHoldings(portfolio);
       if (gen !== this._fetchGen) return;
       this._perfData = result.performance;
+      this._currency = result.currency ?? null;
       this._holdingsData = (result.holdings || []).filter(
         (h: Holding) => !h.position?.isSold,
       );
@@ -439,11 +447,11 @@ export class ParqetCompanionCard extends LitElement {
 
   private async _fetchPerformanceAndHoldings(
     portfolio: DiscoveredPortfolio,
-  ): Promise<{ performance: PortfolioPerformance; holdings: Holding[] }> {
+  ): Promise<PerformanceResponse> {
     if (!portfolio._portfolios?.length) {
       return (await this.hass.connection.sendMessagePromise(
         buildPerformanceMsg(portfolio, this._interval),
-      )) as { performance: PortfolioPerformance; holdings: Holding[] };
+      )) as PerformanceResponse;
     }
 
     const routes = portfolio._portfolios;
@@ -459,7 +467,7 @@ export class ParqetCompanionCard extends LitElement {
 
     return (await this.hass.connection.sendMessagePromise(
       buildPerformanceMsg(requestPortfolio, this._interval),
-    )) as { performance: PortfolioPerformance; holdings: Holding[] };
+    )) as PerformanceResponse;
   }
 
   _onIntervalChange(e: CustomEvent) {

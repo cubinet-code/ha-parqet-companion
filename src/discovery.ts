@@ -10,7 +10,7 @@
  */
 
 import type { Hass, DiscoveredPortfolio, HassEntity, HassDeviceRegistryEntry } from './types';
-import { sensorKeyFromUniqueId } from './const';
+import { ACCOUNT_TOTAL_PREFIX, sensorKeyFromUniqueId } from './const';
 
 export interface PortfolioDiscoveryResult {
   portfolios: DiscoveredPortfolio[];
@@ -25,7 +25,9 @@ export function discoverPortfoliosForCard(
   const portfolios = discoverPortfolios(hass, deviceId);
   return {
     portfolios,
-    matchedConfiguredDevice: Boolean(deviceId && portfolios.length > 0),
+    matchedConfiguredDevice: Boolean(
+      deviceId && portfolios.length > 0 && !accountTotalEntryId(hass.devices?.[deviceId]),
+    ),
   };
 }
 
@@ -54,6 +56,16 @@ function isCombinedDevice(device?: HassDeviceRegistryEntry): boolean {
   );
 }
 
+/** Return the account entry a "Parqet Account" total device belongs to. */
+function accountTotalEntryId(device?: HassDeviceRegistryEntry): string | null {
+  for (const [domain, value] of device?.identifiers ?? []) {
+    if (domain === 'parqet' && value?.startsWith(ACCOUNT_TOTAL_PREFIX)) {
+      return value.slice(ACCOUNT_TOTAL_PREFIX.length);
+    }
+  }
+  return null;
+}
+
 /** Return the explicit HA-owned Combined portfolio, when configured. */
 export function discoverCombinedPortfolio(hass: Hass): DiscoveredPortfolio | null {
   const combinedDevice = Object.values(hass.devices ?? {}).find(isCombinedDevice);
@@ -63,6 +75,11 @@ export function discoverCombinedPortfolio(hass: Hass): DiscoveredPortfolio | nul
 
 function _discoverViaRegistry(hass: Hass, deviceId?: string): DiscoveredPortfolio[] {
   const configuredDevice = deviceId ? hass.devices?.[deviceId] : undefined;
+  const totalEntryId = accountTotalEntryId(configuredDevice);
+  if (totalEntryId) {
+    // The total has no data of its own to show, so offer its portfolios.
+    return _discoverViaRegistry(hass).filter((p) => p.entryId === totalEntryId);
+  }
   const configuredDeviceIsCombined = isCombinedDevice(configuredDevice);
 
   // Group parqet entities by device_id. If the card was explicitly configured
@@ -90,6 +107,7 @@ function _discoverViaRegistry(hass: Hass, deviceId?: string): DiscoveredPortfoli
   for (const [devId, entries] of deviceGroups) {
     const device = hass.devices?.[devId];
     if (!configuredDeviceIsCombined && isCombinedDevice(device)) continue;
+    if (accountTotalEntryId(device)) continue;
     const name = device?.name ?? devId;
 
     // Device identifier is (parqet, portfolio_id) — this is the v2 mapping

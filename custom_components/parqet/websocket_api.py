@@ -29,7 +29,7 @@ from .const import (
     ENTRY_TYPE_COMBINED,
     INTERVALS,
 )
-from .coordinator import ParqetDataUpdateCoordinator
+from .coordinator import ParqetDataUpdateCoordinator, common_currency
 
 if TYPE_CHECKING:
     from . import ParqetAccountRuntime
@@ -115,6 +115,15 @@ def _combined_source_runtimes(
             "mixed_currency", "Selected portfolios do not share the Combined currency"
         )
     return runtimes
+
+
+def _runtimes_currency(runtimes: list[ParqetAccountRuntime]) -> str:
+    """Return the currency shared by validated Combined sources."""
+    return common_currency(
+        coordinator.currency
+        for runtime in runtimes
+        for coordinator in runtime.coordinators.values()
+    )
 
 
 def _resolve_runtime(
@@ -277,6 +286,7 @@ async def _async_fetch_performance(
     runtime: ParqetAccountRuntime,
     portfolio_ids: list[str],
     interval: str,
+    currency: str,
 ) -> dict[str, Any]:
     """Fetch `/performance` for one account, serving recent repeats from cache.
 
@@ -299,7 +309,9 @@ async def _async_fetch_performance(
     if task is None:
 
         async def _fetch_and_cache() -> dict[str, Any]:
-            data = await runtime.api.async_get_performance(portfolio_ids, interval)
+            data = await runtime.api.async_get_performance(
+                portfolio_ids, interval, currency
+            )
             runtime.performance_cache[key] = (time.monotonic(), data)
             return data
 
@@ -323,17 +335,20 @@ async def _async_get_combined_performance(
 ) -> dict[str, Any]:
     """Fetch and aggregate performance for the explicitly selected accounts."""
     runtimes = _combined_source_runtimes(hass, combined_entry_id)
+    currency = _runtimes_currency(runtimes)
     # One round-trip per account; each account has its own OAuth session, so
     # there is no shared token lock to serialise on. Going through the per
     # account cache means a Combined card and a per-account card at the same
     # interval share one request instead of issuing two.
     payloads = await asyncio.gather(
         *(
-            _async_fetch_performance(runtime, list(runtime.coordinators), interval)
+            _async_fetch_performance(
+                runtime, list(runtime.coordinators), interval, currency
+            )
             for runtime in runtimes
         )
     )
-    return aggregate_performance_payloads(list(payloads))
+    return {**aggregate_performance_payloads(list(payloads)), "currency": currency}
 
 
 def async_register_websocket_api(hass: HomeAssistant) -> None:
@@ -490,9 +505,12 @@ async def _async_get_performance(
         )
         return
 
+    currency = common_currency(
+        runtime.coordinators[pid].currency for pid in requested_ids
+    )
     try:
         data = await _async_fetch_performance(
-            runtime, requested_ids, msg["interval"]
+            runtime, requested_ids, msg["interval"], currency
         )
     except ParqetRateLimitError as err:
         _send_rate_limit_error(connection, msg, err)
@@ -503,7 +521,7 @@ async def _async_get_performance(
         )
         return
 
-    connection.send_result(msg["id"], data)
+    connection.send_result(msg["id"], {**data, "currency": currency})
 
 
 @websocket_api.require_admin

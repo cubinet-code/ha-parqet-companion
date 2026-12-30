@@ -10,6 +10,25 @@ export function fmtCurrency(v: number | null | undefined, symbol = '€'): strin
 }
 
 /**
+ * Pick the symbol for amounts in `currency`.
+ *
+ * The card editor used to save '€' into every card, so a configured '€' does
+ * not tell us the user chose it; only other symbols override the currency.
+ */
+export function resolveCurrencySymbol(
+  configured: string | undefined,
+  currency: string | null | undefined,
+): string {
+  if (configured && configured !== '€') return configured;
+  if (!currency) return '€';
+  const symbol = new Intl.NumberFormat('en-US', { style: 'currency', currency })
+    .formatToParts(0)
+    .find((part) => part.type === 'currency')?.value ?? currency;
+  // Codes such as CHF need a space before the amount, unlike € or $.
+  return /[A-Za-z]$/.test(symbol) ? `${symbol}\u00a0` : symbol;
+}
+
+/**
  * Format a value that is already a percentage (e.g. API returns 12.61 for 12.61%).
  */
 export function fmtPct(v: number | null | undefined): string {

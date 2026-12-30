@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any, TypeGuard
 import aiohttp
 from homeassistant.exceptions import ConfigEntryAuthFailed
 
-from .const import API_BASE_URL
+from .const import API_BASE_URL, DEFAULT_CURRENCY
 
 if TYPE_CHECKING:
     from homeassistant.helpers.config_entry_oauth2_flow import OAuth2Session
@@ -255,13 +255,19 @@ class ParqetApiClient:
         self,
         portfolio_ids: list[str],
         interval: str = "max",
+        currency: str = DEFAULT_CURRENCY,
     ) -> dict[str, Any]:
-        """POST /performance — fetch portfolio performance data."""
+        """POST /performance — fetch portfolio performance data.
+
+        Parqet converts every amount into `currency` and answers in EUR when it
+        is left out, whatever the portfolio's own currency is.
+        """
         return await self._post(
             "/performance",
             {
                 "portfolioIds": portfolio_ids,
                 "interval": {"type": "relative", "value": interval},
+                "currency": currency,
             },
         )
 

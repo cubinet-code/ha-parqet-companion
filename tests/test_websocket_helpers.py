@@ -107,7 +107,7 @@ def test_combined_snapshot_data_uses_selected_coordinator_holdings() -> None:
         data={CONF_PORTFOLIO_META: {"p1": {"currency": "EUR"}}},
         runtime_data=SimpleNamespace(
             api=object(),
-            coordinators={"p1": SimpleNamespace(data=_payload(100, 10, 5, 60))},
+            coordinators={"p1": SimpleNamespace(currency="EUR", data=_payload(100, 10, 5, 60))},
         ),
     )
     entry2 = SimpleNamespace(
@@ -117,7 +117,7 @@ def test_combined_snapshot_data_uses_selected_coordinator_holdings() -> None:
         data={CONF_PORTFOLIO_META: {"p2": {"currency": "EUR"}}},
         runtime_data=SimpleNamespace(
             api=object(),
-            coordinators={"p2": SimpleNamespace(data=_payload(200, 20, 7, 40))},
+            coordinators={"p2": SimpleNamespace(currency="EUR", data=_payload(200, 20, 7, 40))},
         ),
     )
     combined = SimpleNamespace(
@@ -224,7 +224,7 @@ async def test_combined_performance_uses_only_selected_loaded_sources() -> None:
             performance_cache={},
             performance_inflight={},
             api=api1,
-            coordinators={"p1": SimpleNamespace(data={})},
+            coordinators={"p1": SimpleNamespace(currency="EUR", data={})},
         ),
     )
     entry2 = SimpleNamespace(
@@ -236,7 +236,7 @@ async def test_combined_performance_uses_only_selected_loaded_sources() -> None:
             performance_cache={},
             performance_inflight={},
             api=api2,
-            coordinators={"p2": SimpleNamespace(data={})},
+            coordinators={"p2": SimpleNamespace(currency="EUR", data={})},
         ),
     )
     unrelated_unloaded = SimpleNamespace(
@@ -265,8 +265,9 @@ async def test_combined_performance_uses_only_selected_loaded_sources() -> None:
     result = await _async_get_combined_performance(hass, "max", "combined")
 
     assert result["performance"]["valuation"]["atIntervalEnd"] == 300
-    api1.async_get_performance.assert_awaited_once_with(["p1"], "max")
-    api2.async_get_performance.assert_awaited_once_with(["p2"], "max")
+    assert result["currency"] == "EUR"
+    api1.async_get_performance.assert_awaited_once_with(["p1"], "max", "EUR")
+    api2.async_get_performance.assert_awaited_once_with(["p2"], "max", "EUR")
 
 
 def _unloaded_sibling(hass: HomeAssistant) -> MockConfigEntry:
@@ -392,6 +393,32 @@ class TestPerformanceCacheServesRepeats:
         assert runtime.api.async_get_performance.call_count == 2
 
 
+    async def test_response_names_the_currency_it_was_requested_in(
+        self, hass: HomeAssistant, init_integration: MockConfigEntry
+    ) -> None:
+        """The card can only pick the right symbol if it is told the currency."""
+        runtime = init_integration.runtime_data
+        runtime.coordinators[MOCK_PORTFOLIO_ID].currency = "USD"
+        runtime.api.async_get_performance.reset_mock()
+        connection = self._connection()
+
+        await _async_get_performance(
+            hass,
+            connection,
+            {
+                "id": 1,
+                "entry_id": init_integration.entry_id,
+                "portfolio_id": MOCK_PORTFOLIO_ID,
+                "interval": "1y",
+            },
+        )
+
+        runtime.api.async_get_performance.assert_awaited_once_with(
+            [MOCK_PORTFOLIO_ID], "1y", "USD"
+        )
+        assert connection.send_result.call_args.args[1]["currency"] == "USD"
+
+
 class TestPerformanceSingleflight:
     """Overlapping cache misses must share one upstream request."""
 
@@ -401,7 +428,7 @@ class TestPerformanceSingleflight:
         release = asyncio.Event()
         payload = {"performance": {"valuation": {"atIntervalEnd": 123}}}
 
-        async def fetch(_portfolio_ids: list[str], _interval: str):
+        async def fetch(_portfolio_ids: list[str], _interval: str, _currency: str):
             started.set()
             await release.wait()
             return payload
@@ -409,16 +436,16 @@ class TestPerformanceSingleflight:
         api = SimpleNamespace(async_get_performance=AsyncMock(side_effect=fetch))
         runtime = ParqetAccountRuntime(api=api)
 
-        first = asyncio.create_task(_async_fetch_performance(runtime, ["p1"], "1y"))
+        first = asyncio.create_task(_async_fetch_performance(runtime, ["p1"], "1y", "EUR"))
         await started.wait()
         second = asyncio.create_task(
-            _async_fetch_performance(runtime, ["p1"], "1y")
+            _async_fetch_performance(runtime, ["p1"], "1y", "EUR")
         )
         await asyncio.sleep(0)
         release.set()
 
         assert await asyncio.gather(first, second) == [payload, payload]
-        api.async_get_performance.assert_awaited_once_with(["p1"], "1y")
+        api.async_get_performance.assert_awaited_once_with(["p1"], "1y", "EUR")
 
     async def test_cancelled_caller_does_not_cancel_shared_request(self) -> None:
         """Disconnecting one card cannot cancel work another card still needs."""
@@ -426,7 +453,7 @@ class TestPerformanceSingleflight:
         release = asyncio.Event()
         payload = {"performance": {"valuation": {"atIntervalEnd": 456}}}
 
-        async def fetch(_portfolio_ids: list[str], _interval: str):
+        async def fetch(_portfolio_ids: list[str], _interval: str, _currency: str):
             started.set()
             await release.wait()
             return payload
@@ -435,11 +462,11 @@ class TestPerformanceSingleflight:
         runtime = ParqetAccountRuntime(api=api)
 
         cancelled = asyncio.create_task(
-            _async_fetch_performance(runtime, ["p1"], "max")
+            _async_fetch_performance(runtime, ["p1"], "max", "EUR")
         )
         await started.wait()
         survivor = asyncio.create_task(
-            _async_fetch_performance(runtime, ["p1"], "max")
+            _async_fetch_performance(runtime, ["p1"], "max", "EUR")
         )
         await asyncio.sleep(0)
 
@@ -449,7 +476,7 @@ class TestPerformanceSingleflight:
         release.set()
 
         assert await survivor == payload
-        api.async_get_performance.assert_awaited_once_with(["p1"], "max")
+        api.async_get_performance.assert_awaited_once_with(["p1"], "max", "EUR")
 
     async def test_failed_request_is_not_cached_and_can_be_retried(self) -> None:
         """An API failure clears singleflight state and the next call runs."""
@@ -462,12 +489,12 @@ class TestPerformanceSingleflight:
         runtime = ParqetAccountRuntime(api=api)
 
         with pytest.raises(ParqetApiError, match="boom"):
-            await _async_fetch_performance(runtime, ["p1"], "max")
+            await _async_fetch_performance(runtime, ["p1"], "max", "EUR")
         await asyncio.sleep(0)
 
         assert runtime.performance_cache == {}
         assert runtime.performance_inflight == {}
-        assert await _async_fetch_performance(runtime, ["p1"], "max") == payload
+        assert await _async_fetch_performance(runtime, ["p1"], "max", "EUR") == payload
         assert api.async_get_performance.await_count == 2
 
     async def test_shared_failure_reaches_all_waiters_and_clears_state(self) -> None:
@@ -475,7 +502,7 @@ class TestPerformanceSingleflight:
         started = asyncio.Event()
         release = asyncio.Event()
 
-        async def fetch(_portfolio_ids: list[str], _interval: str):
+        async def fetch(_portfolio_ids: list[str], _interval: str, _currency: str):
             started.set()
             await release.wait()
             raise ParqetApiError("shared boom")
@@ -483,11 +510,11 @@ class TestPerformanceSingleflight:
         api = SimpleNamespace(async_get_performance=AsyncMock(side_effect=fetch))
         runtime = ParqetAccountRuntime(api=api)
         first = asyncio.create_task(
-            _async_fetch_performance(runtime, ["p1"], "max")
+            _async_fetch_performance(runtime, ["p1"], "max", "EUR")
         )
         await started.wait()
         second = asyncio.create_task(
-            _async_fetch_performance(runtime, ["p1"], "max")
+            _async_fetch_performance(runtime, ["p1"], "max", "EUR")
         )
         await asyncio.sleep(0)
         release.set()
@@ -500,6 +527,6 @@ class TestPerformanceSingleflight:
             and str(result) == "shared boom"
             for result in results
         )
-        api.async_get_performance.assert_awaited_once_with(["p1"], "max")
+        api.async_get_performance.assert_awaited_once_with(["p1"], "max", "EUR")
         assert runtime.performance_cache == {}
         assert runtime.performance_inflight == {}

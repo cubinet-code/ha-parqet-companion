@@ -15,7 +15,10 @@ from custom_components.parqet.api import (
     ParqetAuthError,
     ParqetConnectionError,
 )
-from custom_components.parqet.coordinator import ParqetDataUpdateCoordinator
+from custom_components.parqet.coordinator import (
+    ParqetDataUpdateCoordinator,
+    common_currency,
+)
 
 from .conftest import MOCK_PERFORMANCE
 
@@ -31,7 +34,7 @@ async def test_successful_update(hass: HomeAssistant) -> None:
     data = await coordinator._async_update_data()
 
     assert data == MOCK_PERFORMANCE
-    api.async_get_performance.assert_called_once_with(["p1"], "max")
+    api.async_get_performance.assert_called_once_with(["p1"], "max", "EUR")
 
 
 async def test_custom_interval(hass: HomeAssistant) -> None:
@@ -44,7 +47,35 @@ async def test_custom_interval(hass: HomeAssistant) -> None:
     )
     await coordinator._async_update_data()
 
-    api.async_get_performance.assert_called_once_with(["p1"], "ytd")
+    api.async_get_performance.assert_called_once_with(["p1"], "ytd", "EUR")
+
+
+async def test_requests_the_portfolio_currency(hass: HomeAssistant) -> None:
+    """Parqet answers in EUR unless asked, which mislabelled USD portfolios (#12)."""
+    api = AsyncMock()
+    api.async_get_performance.return_value = MOCK_PERFORMANCE
+
+    coordinator = ParqetDataUpdateCoordinator(
+        hass, api, "p1", "Test", currency="USD"
+    )
+    await coordinator._async_update_data()
+
+    api.async_get_performance.assert_called_once_with(["p1"], "max", "USD")
+
+
+@pytest.mark.parametrize(
+    ("currencies", "expected"),
+    [
+        (["USD"], "USD"),
+        (["EUR", "USD", "USD"], "USD"),
+        (["USD", "EUR"], "EUR"),
+        (["USD", "CHF"], "USD"),
+        (["CHF", "USD"], "USD"),
+    ],
+)
+def test_common_currency(currencies: list[str], expected: str) -> None:
+    """The most used currency wins, EUR wins ties, and order never matters."""
+    assert common_currency(currencies) == expected
 
 
 async def test_custom_scan_interval(hass: HomeAssistant) -> None:

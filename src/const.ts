@@ -1,5 +1,8 @@
 export const DOMAIN = 'parqet';
 
+/** Prefix of the per-account total device; must match const.py. */
+export const ACCOUNT_TOTAL_PREFIX = 'account_total_';
+
 export const INTERVALS = [
   { value: '1d', label: '1D' },
   { value: '1w', label: '1W' },

@@ -53,6 +53,7 @@ def _make_coordinator(
     coordinator = MagicMock()
     coordinator.data = data if data is not None else MOCK_COORDINATOR_DATA
     coordinator.portfolio_id = "portfolio_123"
+    coordinator.currency = "EUR"
     coordinator.api = MagicMock()
     coordinator.api.async_get_performance = AsyncMock(
         return_value=api_response if api_response is not None else MOCK_API_RESPONSE,
@@ -79,7 +80,7 @@ class TestTakeSnapshot:
         await mgr.async_take_snapshot()
 
         coordinator.api.async_get_performance.assert_called_once_with(
-            ["portfolio_123"], "1d"
+            ["portfolio_123"], "1d", "EUR"
         )
 
     @pytest.mark.asyncio
@@ -334,6 +335,29 @@ class TestGetSnapshotData:
 
         assert result["total_daily_pl"] == 500.0
         assert result["total_value"] == 11000.0
+
+
+    @pytest.mark.parametrize("stored", [{}, {"currency": "EUR"}])
+    def test_ignores_snapshots_in_another_currency(self, stored: dict) -> None:
+        """Snapshots from before #12 are in EUR, even for a USD portfolio."""
+        coordinator = _make_coordinator()
+        coordinator.currency = "USD"
+        mgr = SnapshotManager(_make_hass(), coordinator, "entry1", 22, 0)
+        mgr._data = {
+            "snapshots": {
+                "2020-01-01": {
+                    "taken_at": "2020-01-01T21:00:00+00:00",
+                    "holdings": {"holding_1": {"price": 1, "value": 1, "shares": 1}},
+                    **stored,
+                }
+            }
+        }
+
+        result = mgr.get_snapshot_data()
+
+        assert result["snapshot_date"] is None
+        assert result["total_daily_pl"] is None
+        assert result["currency"] == "USD"
 
 
 class TestPurge:

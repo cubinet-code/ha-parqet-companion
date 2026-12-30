@@ -20,6 +20,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import ParqetAccountRuntime, ParqetConfigEntry
 from .const import (
+    ACCOUNT_TOTAL_PREFIX,
     COMBINED_UNIQUE_ID,
     CONF_CURRENCY,
     CONF_ENTRY_TYPE,
@@ -389,11 +390,10 @@ async def async_setup_entry(
     portfolio_meta: dict[str, dict[str, str]] = entry.data.get(
         CONF_PORTFOLIO_META, {}
     )
-    entities: list[ParqetSensor] = []
+    entities: list[SensorEntity] = []
     for portfolio_id, coordinator in runtime.coordinators.items():
         meta = portfolio_meta.get(portfolio_id, {})
         portfolio_name = meta.get("name", portfolio_id)
-        currency = meta.get("currency", "EUR")
         entities.extend(
             ParqetSensor(
                 coordinator,
@@ -401,9 +401,15 @@ async def async_setup_entry(
                 description,
                 portfolio_id=portfolio_id,
                 portfolio_name=portfolio_name,
-                currency=currency,
+                currency=coordinator.currency,
             )
             for description in ALL_SENSORS
+        )
+
+    if runtime.total_sources:
+        entities.extend(
+            ParqetAccountTotalSensor(hass, entry, runtime.total_sources, description)
+            for description in AGGREGATE_SENSORS
         )
 
     async_add_entities(entities)
@@ -623,6 +629,92 @@ class ParqetAggregateSensor(SensorEntity):
             attrs["top_holdings"] = _top_holdings(active)
             attrs["holdings_count"] = len(active)
         return attrs
+
+
+class ParqetAccountTotalSensor(SensorEntity):
+    """A sensor totalling every tracked portfolio of one Parqet account."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+
+    entity_description: ParqetSensorEntityDescription
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: ParqetConfigEntry,
+        sources: list[ParqetDataUpdateCoordinator],
+        description: ParqetSensorEntityDescription,
+    ) -> None:
+        """Initialize the sensor; all sources report in the same currency."""
+        self.entity_description = description
+        self._sources = sources
+        self._entry_id = entry.entry_id
+        self._portfolio_count = sum(len(source.portfolio_ids) for source in sources)
+        total_id = f"{ACCOUNT_TOTAL_PREFIX}{entry.entry_id}"
+        self._attr_unique_id = f"{total_id}_{description.key}"
+        self._attr_entity_registry_enabled_default = (
+            description.entity_registry_enabled_default
+        )
+        if description.is_monetary:
+            self._attr_native_unit_of_measurement = sources[0].currency
+
+        other_accounts = any(
+            other.entry_id != entry.entry_id
+            and other.data.get(CONF_ENTRY_TYPE) != ENTRY_TYPE_COMBINED
+            for other in hass.config_entries.async_entries(DOMAIN)
+        )
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, total_id)},
+            name=f"Parqet Account: {entry.title}" if other_accounts else "Parqet Account",
+            manufacturer="Parqet",
+            entry_type=DeviceEntryType.SERVICE,
+        )
+
+    async def async_added_to_hass(self) -> None:
+        """Follow every source coordinator."""
+        for source in self._sources:
+            self.async_on_remove(source.async_add_listener(self.async_write_ha_state))
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """Opt in to in-place renames; nothing here is keyed on the entity_id."""
+        super().async_entity_id_changed(old_entity_id)
+
+    @property
+    def available(self) -> bool:
+        """Never publish a partial total."""
+        return all(
+            source.last_update_success and source.data is not None
+            for source in self._sources
+        )
+
+    @property
+    def native_value(self) -> float | int | None:
+        """Return the account total."""
+        if not self.available:
+            return None
+        return _aggregate_value(
+            [source.data for source in self._sources], self.entity_description
+        )
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Return details for the total_value sensor."""
+        if self.entity_description.key != "total_value" or not self.available:
+            return None
+        active = [
+            holding
+            for source in self._sources
+            for holding in _active_holdings(source.data)
+        ]
+        return {
+            "entry_id": self._entry_id,
+            "portfolio_count": self._portfolio_count,
+            "holdings_count": len(active),
+            "top_holdings": _top_holdings(active),
+            "interval": self._sources[0].interval,
+        }
 
 
 class ParqetSensor(ParqetEntity, SensorEntity):

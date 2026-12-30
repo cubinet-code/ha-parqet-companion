@@ -26,6 +26,8 @@ INTERVALS = [
     "1y", "ytd", "3y", "5y", "10y", "max",
 ]
 DEFAULT_INTERVAL = "max"
+# What Parqet itself falls back to when a request names no currency.
+DEFAULT_CURRENCY = "EUR"
 
 # Config entry data keys (v1, retained for migration)
 CONF_PORTFOLIO_ID = "portfolio_id"
@@ -41,6 +43,8 @@ CONF_SOURCE_ENTRY_IDS = "source_entry_ids"
 ENTRY_TYPE_ACCOUNT = "account"
 ENTRY_TYPE_COMBINED = "combined"
 COMBINED_UNIQUE_ID = "combined_accounts"
+# Prefix of the per-account total device; the cards rely on it too (const.ts).
+ACCOUNT_TOTAL_PREFIX = "account_total_"
 SIGNAL_ACCOUNTS_UPDATED = f"{DOMAIN}_accounts_updated"
 
 # Options

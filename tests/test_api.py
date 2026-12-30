@@ -71,9 +71,14 @@ class TestParqetApiClient:
         mock_session.request.return_value.__aenter__.return_value = resp
 
         client = ParqetApiClient(mock_session, "test_token")
-        result = await client.async_get_performance(["p1"], "max")
+        result = await client.async_get_performance(["p1"], "max", "USD")
 
         assert "performance" in result
+        assert mock_session.request.call_args.kwargs["json"] == {
+            "portfolioIds": ["p1"],
+            "interval": {"type": "relative", "value": "max"},
+            "currency": "USD",
+        }
 
     async def test_auth_error_on_401(self, mock_session: AsyncMock) -> None:
         """Test that 401 raises ParqetAuthError."""
