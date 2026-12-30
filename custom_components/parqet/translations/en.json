@@ -67,7 +67,7 @@
           "excluded_holdings": "Holdings to exclude"
         },
         "data_description": {
-          "excluded_holdings": "Adds four sensors per affected portfolio that leave out these holdings and all cash accounts. The other sensors stay as they are."
+          "excluded_holdings": "Adds sensors to each affected portfolio that leave out these holdings and all cash accounts. The other sensors stay as they are."
         }
       },
       "combined": {
@@ -120,7 +120,11 @@
       "total_value_without_excluded": { "name": "Total value (without excluded holdings)" },
       "unrealized_gain_without_excluded": { "name": "Unrealized gain (without excluded holdings)" },
       "realized_gain_without_excluded": { "name": "Realized gain (without excluded holdings)" },
-      "dividends_without_excluded": { "name": "Dividends (without excluded holdings)" }
+      "dividends_without_excluded": { "name": "Dividends (without excluded holdings)" },
+      "unrealized_gain_net_without_excluded": { "name": "Unrealized gain net (without excluded holdings)" },
+      "realized_gain_net_without_excluded": { "name": "Realized gain net (without excluded holdings)" },
+      "fees_without_excluded": { "name": "Fees (without excluded holdings)" },
+      "taxes_without_excluded": { "name": "Taxes (without excluded holdings)" }
     }
   },
   "selector": {
@@ -129,12 +133,63 @@
         "account": "Add another Parqet account",
         "combined": "Create a Combined entry from existing accounts"
       }
+    },
+    "activity_type": {
+      "options": {
+        "buy": "Buy",
+        "sell": "Sell",
+        "dividend": "Dividend",
+        "interest": "Interest",
+        "transfer_in": "Transfer in",
+        "transfer_out": "Transfer out",
+        "fees_taxes": "Fees and taxes",
+        "deposit": "Deposit",
+        "withdrawal": "Withdrawal"
+      }
     }
   },
   "services": {
     "dump_diagnostics": {
       "name": "Dump diagnostics",
       "description": "Write a Parqet diagnostics snapshot (frontend registration, Lovelace resources, coordinator state) to a persistent notification. Useful for debugging card loading issues."
+    },
+    "get_holdings": {
+      "name": "Get holdings",
+      "description": "Returns every holding of a portfolio with its position and performance, as of the last update. Does not send a request to Parqet.",
+      "fields": {
+        "device_id": {
+          "name": "Portfolio",
+          "description": "The device of the portfolio."
+        }
+      }
+    },
+    "get_activities": {
+      "name": "Get activities",
+      "description": "Returns all activities of a portfolio. Sends one request to Parqet per 500 activities, so do not run it more often than you need to.",
+      "fields": {
+        "device_id": {
+          "name": "Portfolio",
+          "description": "The device of the portfolio."
+        },
+        "activity_type": {
+          "name": "Activity types",
+          "description": "Only return these types. Leave empty for all of them."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "no_portfolio_device": {
+      "message": "Choose the device of a single portfolio whose Parqet entry is loaded."
+    },
+    "holdings_unavailable": {
+      "message": "The last Parqet update failed, so there are no current holdings."
+    },
+    "rate_limited": {
+      "message": "Parqet's rate limit is reached. Try again in {seconds} seconds."
+    },
+    "activities_failed": {
+      "message": "Could not get the activities from Parqet."
     }
   }
 }

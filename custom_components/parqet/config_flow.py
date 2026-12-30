@@ -554,7 +554,8 @@ def _holding_choices(
                 or asset.get("name")
                 or str(asset.get("type", holding_id)).replace("_", " ").capitalize()
             )
-            if asset.get("isin"):
+            # Parqet uses the ISIN as the name of securities it has no name for.
+            if asset.get("isin") and asset["isin"] != label:
                 label = f"{label} ({asset['isin']})"
             if len(coordinators) > 1:
                 name = portfolio_meta.get(portfolio_id, {}).get("name", portfolio_id)

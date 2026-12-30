@@ -41,6 +41,9 @@ def _holding(
     unrealized: float = 0,
     realized: float = 0,
     dividends: float | None = 0,
+    fees: float = 0,
+    taxes: float = 0,
+    leftover: float = 0,
     locked: bool = False,
 ) -> dict[str, Any]:
     asset = {"type": asset_type}
@@ -54,8 +57,17 @@ def _holding(
         "position": {"currentValue": value, "isSold": value == 0},
         "performance": {
             "valuation": {"atIntervalStart": 0, "atIntervalEnd": value},
-            "unrealizedGains": {"inInterval": {"gainGross": unrealized}},
-            "realizedGains": {"inInterval": {"gainGross": realized}},
+            "unrealizedGains": {
+                "inInterval": {
+                    "gainGross": unrealized,
+                    "gainNet": unrealized - fees + leftover,
+                }
+            },
+            "realizedGains": {
+                "inInterval": {"gainGross": realized, "gainNet": realized - taxes}
+            },
+            "fees": {"inInterval": {"fees": fees}},
+            "taxes": {"inInterval": {"taxes": taxes}},
             "dividends": None
             if dividends is None
             else {"inInterval": {"gainGross": dividends}},
@@ -63,14 +75,22 @@ def _holding(
     }
 
 
-# The cash account repeats the realized gain and the dividends of the securities.
+# The cash account repeats the figures of the securities and adds an account fee
+# of 5. Parqet reports a meaningless net unrealized gain for the sold holding.
 HOLDINGS = [
-    _holding("etf", 1100, unrealized=100, dividends=20),
-    _holding("etp", 500, unrealized=100, realized=50),
-    _holding("sold", 0, realized=30, dividends=None),
-    _holding("cash", 600, asset_type="cash", realized=80, dividends=20),
-    _holding("locked", 1, unrealized=-1, realized=-1, dividends=-1, locked=True),
+    _holding("etf", 1100, unrealized=100, dividends=20, fees=2),
+    _holding("etp", 500, unrealized=100, realized=50, fees=3, taxes=4),
+    _holding("sold", 0, realized=30, dividends=None, taxes=1, leftover=-20000),
+    _holding("cash", 600, asset_type="cash", realized=80, dividends=20, fees=10, taxes=5),
+    _holding("locked", 1, unrealized=-1, realized=-1, dividends=-1, fees=-1, locked=True),
 ]
+PAYLOAD = {
+    "holdings": HOLDINGS,
+    "performance": {
+        "fees": {"inInterval": {"fees": 10}},
+        "taxes": {"inInterval": {"taxes": 5}},
+    },
+}
 
 
 def _values(data: dict[str, Any], excluded: set[str]) -> dict[str, float | None]:
@@ -84,19 +104,32 @@ def _values(data: dict[str, Any], excluded: set[str]) -> dict[str, float | None]
 
 def test_cash_locked_and_excluded_holdings_are_left_out() -> None:
     """An excluded holding must not come back through the cash account."""
-    assert _values({"holdings": HOLDINGS}, {"etp"}) == {
+    assert _values(PAYLOAD, {"etp"}) == {
         "total_value": 1100,
         "unrealized_gain": 100,
+        "unrealized_gain_net": 98,
         "realized_gain": 30,
+        "realized_gain_net": 29,
         "dividends": 20,
+        "fees": 7,
+        "taxes": 1,
     }
+
+
+def test_costs_start_from_the_portfolio_total() -> None:
+    """Account fees stay in; the share of a locked holding is not known."""
+    assert _values(PAYLOAD, {"locked"})["fees"] is None
+    assert _values(PAYLOAD, {"locked"})["total_value"] == 1600
+    assert _values(PAYLOAD, {"deleted"})["fees"] == 10
+    assert _values({"holdings": HOLDINGS}, {"etp"})["fees"] is None
 
 
 def test_values_without_usable_holdings() -> None:
     """Missing data is unknown; no dividends or nothing left means zero."""
     assert set(_values({}, {"etp"}).values()) == {None}
     assert set(_values({"holdings": [{"id": "x"}]}, {"etp"}).values()) == {None}
-    assert set(_values({"holdings": HOLDINGS[1:2]}, {"etp"}).values()) == {0}
+    nothing_left = {"holdings": HOLDINGS[1:2], "performance": HOLDINGS[1]["performance"]}
+    assert set(_values(nothing_left, {"etp"}).values()) == {0}
     assert _values({"holdings": HOLDINGS[1:3]}, {"etp"})["dividends"] == 0
 
 
@@ -281,11 +314,14 @@ async def test_options_tell_similar_holdings_apart(
     first = {**HOLDINGS[0], "earliestActivityDate": "2024-01-15T00:00:00Z"}
     twin["earliestActivityDate"] = "2025-02-01"
     house = {**_holding("house", 9), "asset": {"type": "real_estate"}}
-    coordinator.data = {**coordinator.data, "holdings": [first, twin, house]}
+    unnamed = _holding("unnamed", 7)
+    unnamed["asset"]["name"] = unnamed["asset"]["isin"]
+    coordinator.data = {**coordinator.data, "holdings": [first, twin, house, unnamed]}
 
     result = await hass.config_entries.options.async_init(init_integration.entry_id)
     _marker, selector = _field(result)
     assert [option["label"] for option in selector.config["options"]] == [
+        "ISIN-unnamed",
         "Name etf (ISIN-etf), 1100.00 EUR, 2024-01-15",
         "Name etf (ISIN-etf), 200.00 EUR, 2025-02-01",
         "Real estate",

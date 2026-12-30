@@ -167,7 +167,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     async_register_websocket_api(hass)
     async_register_snapshot_ws(hass)
 
-    # Register HA services (parqet.dump_diagnostics for user-driven debugging).
+    # Register HA actions (once, not per entry).
     async_register_services(hass)
 
     return True

@@ -1,1 +1,33 @@
 dump_diagnostics:
+
+get_holdings:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: parqet
+
+get_activities:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: parqet
+    activity_type:
+      example: '["deposit", "withdrawal"]'
+      selector:
+        select:
+          multiple: true
+          translation_key: activity_type
+          options:
+            - buy
+            - sell
+            - dividend
+            - interest
+            - transfer_in
+            - transfer_out
+            - fees_taxes
+            - deposit
+            - withdrawal
