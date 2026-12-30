@@ -88,7 +88,25 @@ async def test_diagnostics_keep_what_debugging_needs(
     assert holding["asset"] == {"name": REDACTED, "type": "stock"}
     assert holding["logo"] is None
     assert holding["position"]["isSold"] is False
+    assert portfolio["data"]["netAllocations"]["positive"]["holdings"] == "2 holdings"
     assert portfolio["data"]["performance"]["kpis"]["inInterval"]["xirr"] == REDACTED
+
+
+async def test_diagnostics_of_unmigrated_entry_reveal_no_portfolio(
+    hass: HomeAssistant,
+) -> None:
+    """A stuck v0.3 entry is a likely thing to report, so it must be safe too."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        version=1,
+        data={"token": {}, "portfolio_id": "secret_id", "portfolio_name": "Savings"},
+    )
+    entry.add_to_hass(hass)
+
+    dump = json.dumps(await async_get_config_entry_diagnostics(hass, entry))
+
+    assert "secret_id" not in dump
+    assert "Savings" not in dump
 
 
 async def test_diagnostics_coordinator_success(

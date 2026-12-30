@@ -554,7 +554,6 @@ async def ws_get_frontend_diagnostics(
     entries = [
         {
             "entry_id": e.entry_id,
-            "title": e.title,
             "state": str(e.state),
         }
         for e in hass.config_entries.async_entries(DOMAIN)
