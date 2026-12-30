@@ -2,7 +2,8 @@
   "compilerOptions": {
     "target": "ES2017",
     "module": "ESNext",
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
+    "rootDir": "./src",
     "lib": ["ES2019", "DOM", "DOM.Iterable"],
     "strict": true,
     "experimentalDecorators": true,

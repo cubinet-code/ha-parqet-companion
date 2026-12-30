@@ -1,4 +1,4 @@
-name: HACS Validation
+name: Marketplace Validation
 
 on:
   push:
@@ -7,13 +7,15 @@ on:
     branches: [main]
   schedule:
     - cron: "0 0 * * *"
+  workflow_dispatch:
+
+permissions: {}
 
 jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: HACS Validation
+      - name: Marketplace Validation
         uses: hacs/action@main
         with:
           category: integration
