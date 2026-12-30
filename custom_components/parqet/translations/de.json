@@ -63,7 +63,11 @@
           "snapshot_enabled": "Tägliche Snapshots aktivieren",
           "snapshot_hour": "Snapshot-Stunde (0-23)",
           "snapshot_minute": "Snapshot-Minute (0-59)",
-          "snapshot_weekdays_only": "Nur werktags (Mo-Fr) — Wochenenden werden übersprungen, Montag nutzt Freitags-Snapshot"
+          "snapshot_weekdays_only": "Nur werktags (Mo-Fr) — Wochenenden werden übersprungen, Montag nutzt Freitags-Snapshot",
+          "excluded_holdings": "Positionen ausschließen"
+        },
+        "data_description": {
+          "excluded_holdings": "Fügt je betroffenem Portfolio vier Sensoren hinzu, die diese Positionen und alle Cash-Konten weglassen. Die übrigen Sensoren bleiben unverändert."
         }
       },
       "combined": {
@@ -112,7 +116,11 @@
       "net_allocation": { "name": "Nettoallokation" },
       "positive_allocation": { "name": "Positive Allokation" },
       "negative_allocation": { "name": "Negative Allokation" },
-      "drawdown": { "name": "Drawdown" }
+      "drawdown": { "name": "Drawdown" },
+      "total_value_without_excluded": { "name": "Gesamtwert (ohne ausgeschlossene Positionen)" },
+      "unrealized_gain_without_excluded": { "name": "Unrealisierter Gewinn (ohne ausgeschlossene Positionen)" },
+      "realized_gain_without_excluded": { "name": "Realisierter Gewinn (ohne ausgeschlossene Positionen)" },
+      "dividends_without_excluded": { "name": "Dividenden (ohne ausgeschlossene Positionen)" }
     }
   },
   "selector": {

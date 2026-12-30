@@ -9,6 +9,7 @@ from homeassistant.core import HomeAssistant
 
 from . import ParqetAccountRuntime, ParqetConfigEntry
 from .const import (
+    CONF_EXCLUDED_HOLDINGS,
     CONF_PORTFOLIO_ID,
     CONF_PORTFOLIO_IDS,
     CONF_PORTFOLIO_META,
@@ -77,7 +78,9 @@ async def async_get_config_entry_diagnostics(
 
     return {
         "config_entry_data": async_redact_data(dict(entry.data), TO_REDACT_CONFIG),
-        "config_entry_options": dict(entry.options),
+        "config_entry_options": async_redact_data(
+            dict(entry.options), {CONF_EXCLUDED_HOLDINGS}
+        ),
         # A self-imposed pause makes every sensor look stale for minutes with
         # nothing in the UI to explain it, so surface it where users look.
         "rate_limited_for_seconds": async_get_rate_limit_state(hass).remaining(),

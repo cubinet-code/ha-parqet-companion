@@ -53,6 +53,7 @@ SIGNAL_ACCOUNTS_UPDATED = f"{DOMAIN}_accounts_updated"
 # Options
 CONF_INTERVAL = "interval"
 CONF_SCAN_INTERVAL = "scan_interval"
+CONF_EXCLUDED_HOLDINGS = "excluded_holdings"
 
 # Snapshot options
 CONF_SNAPSHOT_ENABLED = "snapshot_enabled"

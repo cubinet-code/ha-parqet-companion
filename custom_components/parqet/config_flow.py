@@ -40,6 +40,7 @@ from .const import (
     COMBINED_UNIQUE_ID,
     CONF_CURRENCY,
     CONF_ENTRY_TYPE,
+    CONF_EXCLUDED_HOLDINGS,
     CONF_INTERVAL,
     CONF_PORTFOLIO_IDS,
     CONF_PORTFOLIO_META,
@@ -522,8 +523,38 @@ def _account_title_suffix(user_info: Mapping[str, Any]) -> str:
     return f"account {user_id[-6:]}" if user_id else "account"
 
 
+def _holding_options(entry: ConfigEntry) -> list[SelectOptionDict]:
+    """Return the holdings that can be excluded, or nothing if data is missing.
+
+    Cash accounts are never part of the figures without excluded holdings, so
+    there is no point in offering them.
+    """
+    coordinators = getattr(
+        getattr(entry, "runtime_data", None), "coordinators", None
+    ) or {}
+    if not all(coordinator.data for coordinator in coordinators.values()):
+        return []
+    portfolio_meta = entry.data.get(CONF_PORTFOLIO_META, {})
+    options: list[SelectOptionDict] = []
+    for portfolio_id, coordinator in coordinators.items():
+        portfolio_name = portfolio_meta.get(portfolio_id, {}).get("name", portfolio_id)
+        for holding in coordinator.data.get("holdings") or []:
+            asset = holding.get("asset") or {}
+            if asset.get("type") == "cash":
+                continue
+            label = holding.get("nickname") or asset.get("name") or holding["id"]
+            if asset.get("isin"):
+                label = f"{label} ({asset['isin']})"
+            if len(coordinators) > 1:
+                label = f"{portfolio_name}: {label}"
+            options.append(SelectOptionDict(value=holding["id"], label=label))
+    return sorted(options, key=lambda option: option["label"].casefold())
+
+
 class ParqetOptionsFlowHandler(OptionsFlowWithReload):
     """Handle Parqet account options (apply to every portfolio in the entry)."""
+
+    _holding_options: list[SelectOptionDict]
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -531,8 +562,39 @@ class ParqetOptionsFlowHandler(OptionsFlowWithReload):
         """Manage account options or Combined source selection."""
         if self.config_entry.data.get(CONF_ENTRY_TYPE) == ENTRY_TYPE_COMBINED:
             return await self.async_step_combined(user_input)
+        saved_exclusions = self.config_entry.options.get(CONF_EXCLUDED_HOLDINGS, [])
         if user_input is not None:
+            if not self._holding_options and saved_exclusions:
+                # The field was not shown, so this is not a cleared selection.
+                user_input[CONF_EXCLUDED_HOLDINGS] = saved_exclusions
+            elif not user_input.get(CONF_EXCLUDED_HOLDINGS):
+                user_input.pop(CONF_EXCLUDED_HOLDINGS, None)
             return self.async_create_entry(data=user_input)
+
+        self._holding_options = _holding_options(self.config_entry)
+        exclusion_field: dict[vol.Marker, SelectSelector] = {}
+        if self._holding_options:
+            # Holdings deleted on Parqet are dropped; the selector rejects them.
+            known_ids = {option["value"] for option in self._holding_options}
+            exclusion_field[
+                # Not a default: that would bring back a selection the user cleared.
+                vol.Optional(
+                    CONF_EXCLUDED_HOLDINGS,
+                    description={
+                        "suggested_value": [
+                            holding_id
+                            for holding_id in saved_exclusions
+                            if holding_id in known_ids
+                        ]
+                    },
+                )
+            ] = SelectSelector(
+                SelectSelectorConfig(
+                    options=self._holding_options,
+                    multiple=True,
+                    mode=SelectSelectorMode.DROPDOWN,
+                )
+            )
 
         current_interval = self.config_entry.options.get(
             CONF_INTERVAL, DEFAULT_INTERVAL
@@ -578,6 +640,7 @@ class ParqetOptionsFlowHandler(OptionsFlowWithReload):
                         CONF_SNAPSHOT_WEEKDAYS_ONLY,
                         default=current_snapshot_weekdays_only,
                     ): bool,
+                    **exclusion_field,
                 }
             ),
         )
