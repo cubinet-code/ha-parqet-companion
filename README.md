@@ -14,7 +14,7 @@ A Home Assistant integration for [Parqet](https://www.parqet.com) — the portfo
 ## Features
 
 - **OAuth2 + PKCE authentication** — secure, one-click setup via Parqet Connect
-- **22 sensors per portfolio** — total value, XIRR, TTWROR, unrealized/realized gains, dividends, fees, taxes, allocations, and more
+- **23 sensors per portfolio** — total value, XIRR, TTWROR, unrealized/realized gains, dividends, fees, taxes, allocations, and more
 - **Combined Parqet sensors** — additive totals across explicitly selected same-currency Parqet accounts/portfolios
 - **Multi-portfolio support** — track multiple portfolios from a single Parqet account, with total sensors across all of them
 - **Multi-account support** — add additional Parqet accounts as separate integration entries
@@ -116,7 +116,7 @@ After setup, click the gear icon on the Parqet account entry to configure:
 
 ## Sensors
 
-Each portfolio creates **22 sensors** and **1 calendar entity**. Core sensors are enabled by default; detailed and allocation sensors are disabled by default and can be enabled in the entity settings.
+Each portfolio creates **23 sensors** and **1 calendar entity**. Core sensors are enabled by default; detailed and allocation sensors are disabled by default and can be enabled in the entity settings.
 
 ### Core Sensors (enabled by default)
 
@@ -149,6 +149,7 @@ Each portfolio creates **22 sensors** and **1 calendar entity**. Core sensors ar
 | Net allocation | Net total (long minus short) | Currency |
 | Positive allocation | Total long positions | Currency |
 | Negative allocation | Total short/debt positions | Currency |
+| Drawdown | Current loss from the highest point within the performance interval (0 = at the peak) | % |
 
 ### Account Total Sensors
 
@@ -183,6 +184,17 @@ The `total_value` sensor includes additional attributes:
 | `holdings_count` | Number of active holdings |
 | `top_holdings` | Top 5 holdings by value (name, value, weight%) |
 | `interval` | Current performance interval |
+
+The `drawdown` sensor includes:
+
+| Attribute | Description |
+|-----------|-------------|
+| `max_drawdown`, `max_drawdown_date` | Largest drawdown within the interval (%) and its date |
+| `history_latest` | Latest portfolio value |
+| `capital_history_latest` | Net invested capital |
+| `perf_history_latest` | Performance in the interval, including realized gains and dividends (%) |
+| `perf_history_unrealized_latest` | Unrealized performance in the interval (%) |
+| `chart_points_count` | Number of data points used |
 
 ## Lovelace Card
 
@@ -477,7 +489,7 @@ custom_components/parqet/
 ├── portfolio_sync.py    # Removes portfolios deleted on Parqet
 ├── coordinator.py       # DataUpdateCoordinator (polls every 15 min)
 ├── entity.py            # Shared base entity class
-├── sensor.py            # 22 sensors per portfolio, plus account total and Combined sensors
+├── sensor.py            # 23 sensors per portfolio, plus account total and Combined sensors
 ├── calendar.py          # Calendar entity (activities as events)
 ├── snapshot.py          # Daily snapshot store
 ├── snapshot_ws.py       # WebSocket commands for snapshots
