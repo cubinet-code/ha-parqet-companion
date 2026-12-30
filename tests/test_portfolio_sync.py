@@ -200,3 +200,10 @@ async def test_reconcile_propagates_api_errors(hass: HomeAssistant) -> None:
 
     with pytest.raises(RuntimeError, match="boom"):
         await async_reconcile_portfolios(hass, entry, api)
+
+
+def test_missing_issue_id_hides_the_portfolio_id() -> None:
+    """HA prints issue IDs in diagnostics, which people post publicly."""
+    issue_id = _missing_issue_id("entry", "secret_portfolio")
+    assert "secret_portfolio" not in issue_id
+    assert issue_id != _missing_issue_id("entry", "other_portfolio")

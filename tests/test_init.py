@@ -15,6 +15,7 @@ from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.update_coordinator import UpdateFailed
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.parqet import (
@@ -22,6 +23,7 @@ from custom_components.parqet import (
     _migrate_combined_registry_ownership,
     async_setup_entry,
 )
+from custom_components.parqet.api import ParqetAccessDeniedError, ParqetConnectionError
 from custom_components.parqet.const import (
     CONF_CURRENCY,
     CONF_ENTRY_TYPE,
@@ -333,6 +335,45 @@ async def test_v1_entry_awaiting_merge_is_not_set_up(
         await async_setup_entry(hass, entry)
 
     api.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("live_ids", "reloads"),
+    [(["another_portfolio"], 1), ([MOCK_PORTFOLIO_ID], 0)],
+    ids=["deleted", "still-listed"],
+)
+async def test_denied_portfolio_reloads_only_when_deleted(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    live_ids: list[str],
+    reloads: int,
+) -> None:
+    """A deletion is picked up while running; a lasting 403 must not loop."""
+    coordinator = init_integration.runtime_data.coordinators[MOCK_PORTFOLIO_ID]
+    coordinator.api.async_get_performance.side_effect = ParqetAccessDeniedError("403")
+    coordinator.api.async_list_portfolios.return_value = [{"id": i} for i in live_ids]
+
+    with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        await coordinator.async_refresh()
+
+    assert coordinator.last_update_success is False
+    assert reload.call_count == reloads
+
+
+async def test_denied_portfolio_survives_failing_portfolio_list(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+) -> None:
+    """If the portfolio list is unavailable too, the next poll simply retries."""
+    coordinator = init_integration.runtime_data.coordinators[MOCK_PORTFOLIO_ID]
+    coordinator.api.async_get_performance.side_effect = ParqetAccessDeniedError("403")
+    coordinator.api.async_list_portfolios.side_effect = ParqetConnectionError("down")
+
+    with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        await coordinator.async_refresh()
+
+    assert isinstance(coordinator.last_exception, UpdateFailed)
+    reload.assert_not_called()
 
 
 # ─── Setup-time reconciliation ─────────────────────────────────────────────────

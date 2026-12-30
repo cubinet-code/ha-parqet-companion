@@ -6,7 +6,7 @@ import logging
 from datetime import timedelta
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -65,7 +65,7 @@ class ParqetDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 f"Authentication failed for Parqet: {err}"
             ) from err
         except ParqetAccessDeniedError as err:
-            # The next entry reload runs portfolio_sync which prunes this ID.
+            await self._async_reload_if_deleted()
             raise UpdateFailed(
                 f"Portfolio {self.portfolio_id} is no longer accessible on "
                 f"Parqet (it may have been deleted). Reconfigure this "
@@ -79,3 +79,21 @@ class ParqetDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise UpdateFailed(
                 f"Parqet API error: {err}"
             ) from err
+
+    async def _async_reload_if_deleted(self) -> None:
+        """Reload the entry when this portfolio no longer exists on Parqet.
+
+        The reload runs portfolio_sync, which prunes the portfolio and tells the
+        user. A portfolio that is still listed keeps failing without a reload, so
+        a lasting 403 cannot cause a reload loop.
+        """
+        entry = self.config_entry
+        if entry is None or entry.state is not ConfigEntryState.LOADED:
+            return
+        try:
+            live = await self.api.async_list_portfolios()
+        except ParqetApiError as err:
+            _LOGGER.debug("Could not check for deleted portfolios: %s", err)
+            return
+        if self.portfolio_id not in {p.get("id") for p in live}:
+            self.hass.config_entries.async_schedule_reload(entry.entry_id)

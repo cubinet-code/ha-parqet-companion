@@ -9,6 +9,7 @@ issue per removed portfolio.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 from typing import TYPE_CHECKING
 
@@ -31,7 +32,9 @@ _MISSING_ISSUE_PREFIX = "missing_portfolio"
 
 
 def _missing_issue_id(entry_id: str, portfolio_id: str) -> str:
-    return f"{_MISSING_ISSUE_PREFIX}_{entry_id}_{portfolio_id}"
+    # HA lists issue IDs in the diagnostics download, so don't expose the real ID.
+    digest = hashlib.sha256(portfolio_id.encode()).hexdigest()[:12]
+    return f"{_MISSING_ISSUE_PREFIX}_{entry_id}_{digest}"
 
 
 async def async_reconcile_portfolios(

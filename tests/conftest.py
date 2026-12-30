@@ -145,8 +145,11 @@ MOCK_PERFORMANCE = {
     ],
     "netAllocations": {
         "net": 11000.0,
-        "positive": {"total": 11000.0},
-        "negative": {"total": 0.0},
+        "positive": {
+            "total": 11000.0,
+            "holdings": {"holding_1": 5500.0, "holding_2": 5500.0},
+        },
+        "negative": {"total": 0.0, "holdings": {}},
     },
 }
 

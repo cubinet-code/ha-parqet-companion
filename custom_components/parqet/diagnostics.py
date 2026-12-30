@@ -8,10 +8,24 @@ from homeassistant.components.diagnostics import REDACTED, async_redact_data
 from homeassistant.core import HomeAssistant
 
 from . import ParqetAccountRuntime, ParqetConfigEntry
-from .const import CONF_PORTFOLIO_IDS, CONF_PORTFOLIO_META, CONF_USER_ID
+from .const import (
+    CONF_PORTFOLIO_ID,
+    CONF_PORTFOLIO_IDS,
+    CONF_PORTFOLIO_META,
+    CONF_PORTFOLIO_NAME,
+    CONF_USER_ID,
+)
 from .rate_limit import async_get_rate_limit_state
 
-TO_REDACT_CONFIG = {"token", CONF_USER_ID, CONF_PORTFOLIO_IDS, CONF_PORTFOLIO_META}
+TO_REDACT_CONFIG = {
+    "token",
+    CONF_USER_ID,
+    CONF_PORTFOLIO_IDS,
+    CONF_PORTFOLIO_META,
+    # v1 entries whose migration has not finished
+    CONF_PORTFOLIO_ID,
+    CONF_PORTFOLIO_NAME,
+}
 
 # People attach diagnostics to public issues, so Parqet data is hidden unless its
 # field is listed here. New API fields therefore stay private by default.
@@ -24,10 +38,13 @@ def _redact_values(value: Any, key: str | None = None) -> Any:
     Nulls and booleans stay visible: missing values are what usually break a
     sensor, and they reveal nothing about the portfolio.
     """
+    if key == "holdings" and isinstance(value, dict):
+        # netAllocations maps holding IDs to amounts, so the keys are private too.
+        return f"{len(value)} holdings"
     if isinstance(value, dict):
         return {k: _redact_values(v, k) for k, v in value.items()}
     if isinstance(value, list):
-        return [_redact_values(item, key) for item in value]
+        return [_redact_values(item) for item in value]
     if value is None or isinstance(value, bool) or key in SAFE_DATA_KEYS:
         return value
     return REDACTED
