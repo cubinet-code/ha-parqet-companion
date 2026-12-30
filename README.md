@@ -162,7 +162,7 @@ To total several Parqet accounts, see [Multiple Parqet accounts](#multiple-parqe
 
 ### Currencies
 
-Every portfolio is reported in its own Parqet currency. Up to v0.5.0-beta.5, amounts were always in EUR, even for portfolios labelled with another currency. If you have such a portfolio, its sensor history jumps once when you update, and the Daily Snapshot card starts over with the next snapshot.
+Every portfolio is reported in its own Parqet currency. Before v0.5.0, amounts were always in EUR, even for portfolios labelled with another currency. If you have such a portfolio, its sensor history jumps once when you update, and the Daily Snapshot card starts over with the next snapshot.
 
 ### Calendar Entity
 

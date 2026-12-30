@@ -2,7 +2,7 @@ import { registerElement } from '../diagnostics-frontend';
 import { LitElement, html, css } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import type { Hass, ParqetCardConfig, DiscoveredPortfolio, Activity, ActivityType, Holding } from '../types';
-import { fmtCurrency, fmtDate, getPortfolioRoutes, isRateLimitError, resolveCurrencySymbol } from '../utils';
+import { fmtCurrency, fmtDate, fmtPrice, fmtQuantity, getPortfolioRoutes, isRateLimitError, resolveCurrencySymbol } from '../utils';
 import { localeForHass, t as translate } from '../localize';
 import type { TranslationKey } from '../localize';
 import '../components/loading-spinner';
@@ -217,6 +217,10 @@ export class ParqetActivitiesView extends LitElement {
       ? translate(translationKey, this.hass)
       : String(a.type).replace(/_/g, ' ');
     const assetName = this._resolveAssetName(a);
+    // Parqet reports fees/taxes entries with amount 0 and the cost in fee/tax.
+    const amount = a.type === 'fees_taxes' && !a.amount
+      ? (a.fee ?? 0) + (a.tax ?? 0)
+      : a.amount;
 
     return html`
       <div class="activity">
@@ -230,8 +234,8 @@ export class ParqetActivitiesView extends LitElement {
           </div>
         </div>
         <div class="activity-right">
-          <span class="amount">${fmtCurrency(a.amount, this._sym(a))}</span>
-          ${a.shares ? html`<span class="shares">${a.shares} @ ${fmtCurrency(a.price, this._sym(a))}</span>` : ''}
+          <span class="amount">${fmtCurrency(amount, this._sym(a))}</span>
+          ${a.shares ? html`<span class="shares">${fmtQuantity(a.shares)} @ ${fmtPrice(a.price, this._sym(a))}</span>` : ''}
           ${a.tax ? html`<span class="tax-fee">${translate('activities.tax', this.hass)}: ${fmtCurrency(a.tax, this._sym(a))}</span>` : ''}
           ${a.fee ? html`<span class="tax-fee">${translate('activities.fee', this.hass)}: ${fmtCurrency(a.fee, this._sym(a))}</span>` : ''}
         </div>
@@ -251,21 +255,22 @@ export class ParqetActivitiesView extends LitElement {
     .chip:hover:not(.active) { border-color: var(--primary-color); color: var(--primary-color); }
     .activity-list { padding: 0 16px 16px; }
     .activity {
-      display: flex; justify-content: space-between; align-items: flex-start;
+      display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: flex-start;
       padding: 10px 0; border-bottom: 1px solid var(--divider-color, #e0e0e0);
     }
     .activity:last-child { border-bottom: none; }
-    .activity-left { display: flex; align-items: flex-start; gap: 10px; }
+    /* The amounts move below the name when fewer than 200px are left for it. */
+    .activity-left { display: flex; flex: 1 1 200px; align-items: flex-start; gap: 10px; min-width: 0; }
     .badge {
       padding: 2px 8px; border-radius: 4px; font-size: 0.65rem; font-weight: 600;
       color: white; text-transform: uppercase; white-space: nowrap; margin-top: 2px;
     }
-    .activity-info { display: flex; flex-direction: column; gap: 2px; }
+    .activity-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
     .asset-name { font-size: 0.82rem; font-weight: 500; color: var(--primary-text-color); }
     .activity-meta { font-size: 0.7rem; color: var(--secondary-text-color); }
-    .activity-right { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+    .activity-right { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
     .amount { font-size: 0.82rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-    .shares { font-size: 0.7rem; color: var(--secondary-text-color); }
+    .shares { font-size: 0.7rem; color: var(--secondary-text-color); white-space: nowrap; }
     .tax-fee { font-size: 0.65rem; color: var(--secondary-text-color); }
     .load-more {
       display: block; width: calc(100% - 32px); margin: 0 16px 16px; padding: 8px;

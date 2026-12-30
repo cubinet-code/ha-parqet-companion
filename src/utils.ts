@@ -1,12 +1,37 @@
 /**
  * Format a currency value with the given symbol.
  */
-export function fmtCurrency(v: number | null | undefined, symbol = '€'): string {
+export function fmtCurrency(
+  v: number | null | undefined,
+  symbol = '€',
+  maximumFractionDigits = 2,
+): string {
   if (v == null) return '—';
-  return `${symbol}${v.toLocaleString(undefined, {
+  // Amounts that round to zero get no sign.
+  const sign = v <= -0.5 * 10 ** -maximumFractionDigits ? '-' : '';
+  return `${sign}${symbol}${Math.abs(v).toLocaleString(undefined, {
     minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    maximumFractionDigits,
   })}`;
+}
+
+/**
+ * Format a price per share. Small prices, such as dividends per share, keep
+ * more decimals.
+ */
+export function fmtPrice(v: number | null | undefined, symbol = '€'): string {
+  const abs = Math.abs(v ?? 0);
+  return fmtCurrency(v, symbol, abs >= 1 ? 2 : abs >= 0.01 ? 4 : 8);
+}
+
+/**
+ * Format a number of shares. Quantities below 1 keep more decimals, because
+ * small crypto amounts would otherwise show as 0.
+ */
+export function fmtQuantity(v: number): string {
+  return v.toLocaleString(undefined, {
+    maximumFractionDigits: Math.abs(v) < 1 ? 8 : 4,
+  });
 }
 
 /**
