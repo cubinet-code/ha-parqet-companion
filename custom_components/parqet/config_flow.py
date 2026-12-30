@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections import Counter
 from collections.abc import Mapping
 from typing import Any
 
@@ -523,38 +524,65 @@ def _account_title_suffix(user_info: Mapping[str, Any]) -> str:
     return f"account {user_id[-6:]}" if user_id else "account"
 
 
-def _holding_options(entry: ConfigEntry) -> list[SelectOptionDict]:
-    """Return the holdings that can be excluded, or nothing if data is missing.
+def _holding_choices(entry: ConfigEntry) -> dict[str, list[SelectOptionDict]]:
+    """Return the holdings that can be excluded for each portfolio with data.
 
     Cash accounts are never part of the figures without excluded holdings, so
     there is no point in offering them.
     """
-    coordinators = getattr(
-        getattr(entry, "runtime_data", None), "coordinators", None
-    ) or {}
-    if not all(coordinator.data for coordinator in coordinators.values()):
-        return []
+    runtime = getattr(entry, "runtime_data", None)
+    coordinators = getattr(runtime, "coordinators", None) or {}
     portfolio_meta = entry.data.get(CONF_PORTFOLIO_META, {})
-    options: list[SelectOptionDict] = []
+
+    labels: dict[str, str] = {}
+    details: dict[str, str] = {}
+    choices: dict[str, list[str]] = {}
     for portfolio_id, coordinator in coordinators.items():
-        portfolio_name = portfolio_meta.get(portfolio_id, {}).get("name", portfolio_id)
-        for holding in coordinator.data.get("holdings") or []:
+        holdings = (coordinator.data or {}).get("holdings")
+        if holdings is None:
+            continue
+        choices[portfolio_id] = []
+        for holding in holdings:
             asset = holding.get("asset") or {}
             if asset.get("type") == "cash":
                 continue
-            label = holding.get("nickname") or asset.get("name") or holding["id"]
+            holding_id = holding["id"]
+            label = (
+                holding.get("nickname")
+                or asset.get("name")
+                or str(asset.get("type", holding_id)).replace("_", " ").capitalize()
+            )
             if asset.get("isin"):
                 label = f"{label} ({asset['isin']})"
             if len(coordinators) > 1:
-                label = f"{portfolio_name}: {label}"
-            options.append(SelectOptionDict(value=holding["id"], label=label))
-    return sorted(options, key=lambda option: option["label"].casefold())
+                name = portfolio_meta.get(portfolio_id, {}).get("name", portfolio_id)
+                label = f"{name}: {label}"
+            value = holding.get("position", {}).get("currentValue", 0)
+            start = str(holding.get("earliestActivityDate") or "")[:10]
+            choices[portfolio_id].append(holding_id)
+            labels[holding_id] = label
+            details[holding_id] = f"{value:.2f} {coordinator.currency}, {start}"
+
+    # The same security can be held twice, for example in two sub-accounts.
+    count = Counter(labels.values())
+    return {
+        portfolio_id: [
+            SelectOptionDict(
+                value=holding_id,
+                label=f"{labels[holding_id]}, {details[holding_id]}"
+                if count[labels[holding_id]] > 1
+                else labels[holding_id],
+            )
+            for holding_id in holding_ids
+        ]
+        for portfolio_id, holding_ids in choices.items()
+    }
 
 
 class ParqetOptionsFlowHandler(OptionsFlowWithReload):
     """Handle Parqet account options (apply to every portfolio in the entry)."""
 
-    _holding_options: list[SelectOptionDict]
+    _holding_choices: dict[str, list[SelectOptionDict]]
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -562,35 +590,46 @@ class ParqetOptionsFlowHandler(OptionsFlowWithReload):
         """Manage account options or Combined source selection."""
         if self.config_entry.data.get(CONF_ENTRY_TYPE) == ENTRY_TYPE_COMBINED:
             return await self.async_step_combined(user_input)
-        saved_exclusions = self.config_entry.options.get(CONF_EXCLUDED_HOLDINGS, [])
+        saved: dict[str, list[str]] = self.config_entry.options.get(
+            CONF_EXCLUDED_HOLDINGS, {}
+        )
         if user_input is not None:
-            if not self._holding_options and saved_exclusions:
-                # The field was not shown, so this is not a cleared selection.
-                user_input[CONF_EXCLUDED_HOLDINGS] = saved_exclusions
-            elif not user_input.get(CONF_EXCLUDED_HOLDINGS):
-                user_input.pop(CONF_EXCLUDED_HOLDINGS, None)
+            selected = set(user_input.pop(CONF_EXCLUDED_HOLDINGS, []))
+            # Portfolios the form had no data for keep what was saved.
+            excluded = {
+                portfolio_id: holding_ids
+                for portfolio_id, holding_ids in saved.items()
+                if portfolio_id not in self._holding_choices
+            }
+            for portfolio_id, choices in self._holding_choices.items():
+                if chosen := [c["value"] for c in choices if c["value"] in selected]:
+                    excluded[portfolio_id] = chosen
+            if excluded:
+                user_input[CONF_EXCLUDED_HOLDINGS] = excluded
             return self.async_create_entry(data=user_input)
 
-        self._holding_options = _holding_options(self.config_entry)
+        self._holding_choices = _holding_choices(self.config_entry)
+        options = sorted(
+            (c for choices in self._holding_choices.values() for c in choices),
+            key=lambda choice: choice["label"].casefold(),
+        )
         exclusion_field: dict[vol.Marker, SelectSelector] = {}
-        if self._holding_options:
-            # Holdings deleted on Parqet are dropped; the selector rejects them.
-            known_ids = {option["value"] for option in self._holding_options}
+        if options:
+            saved_ids = {i for holding_ids in saved.values() for i in holding_ids}
             exclusion_field[
                 # Not a default: that would bring back a selection the user cleared.
+                # The selector rejects unknown IDs, so deleted holdings are left out.
                 vol.Optional(
                     CONF_EXCLUDED_HOLDINGS,
                     description={
                         "suggested_value": [
-                            holding_id
-                            for holding_id in saved_exclusions
-                            if holding_id in known_ids
+                            o["value"] for o in options if o["value"] in saved_ids
                         ]
                     },
                 )
             ] = SelectSelector(
                 SelectSelectorConfig(
-                    options=self._holding_options,
+                    options=options,
                     multiple=True,
                     mode=SelectSelectorMode.DROPDOWN,
                 )

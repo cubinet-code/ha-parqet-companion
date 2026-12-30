@@ -53,6 +53,7 @@ SIGNAL_ACCOUNTS_UPDATED = f"{DOMAIN}_accounts_updated"
 # Options
 CONF_INTERVAL = "interval"
 CONF_SCAN_INTERVAL = "scan_interval"
+# Saved as {portfolio ID: [holding IDs]}.
 CONF_EXCLUDED_HOLDINGS = "excluded_holdings"
 
 # Snapshot options

@@ -93,10 +93,11 @@ def test_cash_locked_and_excluded_holdings_are_left_out() -> None:
 
 
 def test_values_without_usable_holdings() -> None:
-    """Missing data is unknown, but excluding everything leaves zero."""
+    """Missing data is unknown; no dividends or nothing left means zero."""
     assert set(_values({}, {"etp"}).values()) == {None}
     assert set(_values({"holdings": [{"id": "x"}]}, {"etp"}).values()) == {None}
     assert set(_values({"holdings": HOLDINGS[1:2]}, {"etp"}).values()) == {0}
+    assert _values({"holdings": HOLDINGS[1:3]}, {"etp"})["dividends"] == 0
 
 
 def test_new_sensors_cannot_be_mistaken_for_existing_ones() -> None:
@@ -110,9 +111,9 @@ def test_new_sensors_cannot_be_mistaken_for_existing_ones() -> None:
 
 
 @pytest.fixture
-def excluded_holdings() -> list[str]:
+def excluded_holdings() -> dict[str, list[str]]:
     """Holdings excluded before the integration is set up."""
-    return ["etp"]
+    return {MOCK_PORTFOLIO_ID: ["etp"]}
 
 
 @pytest.fixture
@@ -120,7 +121,7 @@ def mock_config_entry(
     mock_config_entry: MockConfigEntry,
     hass: HomeAssistant,
     mock_parqet_api: AsyncMock,
-    excluded_holdings: list[str],
+    excluded_holdings: dict[str, list[str]],
 ) -> MockConfigEntry:
     """Use the holdings above and preset the option."""
     payload = deepcopy(MOCK_PERFORMANCE)
@@ -148,7 +149,7 @@ EXISTING_KEYS = {description.key for description in ALL_SENSORS}
 EXTRA_KEYS = {description.key for description in EXCLUSION_SENSORS}
 
 
-@pytest.mark.parametrize("excluded_holdings", [[]])
+@pytest.mark.parametrize("excluded_holdings", [{}])
 async def test_nothing_changes_without_a_selection(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:
@@ -168,7 +169,7 @@ def leftover_sensors(hass: HomeAssistant, mock_config_entry: MockConfigEntry) ->
         )
 
 
-@pytest.mark.parametrize("excluded_holdings", [[]])
+@pytest.mark.parametrize("excluded_holdings", [{}])
 async def test_sensors_disappear_once_nothing_is_excluded(
     hass: HomeAssistant, leftover_sensors: None, init_integration: MockConfigEntry
 ) -> None:
@@ -176,8 +177,8 @@ async def test_sensors_disappear_once_nothing_is_excluded(
     assert _sensor_keys(hass, init_integration) == EXISTING_KEYS
 
 
-@pytest.mark.parametrize("excluded_holdings", [["deleted_on_parqet"]])
-async def test_portfolio_without_an_excluded_holding_gets_no_sensors(
+@pytest.mark.parametrize("excluded_holdings", [{"other_portfolio": ["etp"]}])
+async def test_other_portfolios_get_no_sensors(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:
     """Only portfolios that contain an excluded holding are affected."""
@@ -237,8 +238,10 @@ async def test_options_offer_holdings_by_name_and_can_be_cleared(
     assert CONF_EXCLUDED_HOLDINGS not in entry.options
 
 
-@pytest.mark.parametrize("excluded_holdings", [["etp", "deleted_on_parqet"]])
-async def test_options_forget_holdings_deleted_on_parqet(
+@pytest.mark.parametrize("excluded_holdings",
+    [{MOCK_PORTFOLIO_ID: ["etp", "deleted"], "untracked": ["other"]}],
+)
+async def test_options_forget_deleted_holdings_but_not_other_portfolios(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:
     """A stale ID must not make the form impossible to submit."""
@@ -252,7 +255,38 @@ async def test_options_forget_holdings_deleted_on_parqet(
         user_input={**BASE_OPTIONS, CONF_EXCLUDED_HOLDINGS: suggested},
     )
     await hass.async_block_till_done()
-    assert init_integration.options[CONF_EXCLUDED_HOLDINGS] == ["etp"]
+    assert init_integration.options[CONF_EXCLUDED_HOLDINGS] == {
+        MOCK_PORTFOLIO_ID: ["etp"],
+        "untracked": ["other"],
+    }
+
+
+@pytest.mark.parametrize("excluded_holdings", [{MOCK_PORTFOLIO_ID: ["deleted"]}])
+async def test_sensors_survive_a_holding_missing_from_the_response(
+    hass: HomeAssistant, init_integration: MockConfigEntry
+) -> None:
+    """Only the user's choice removes sensors that dashboards may rely on."""
+    assert _sensor_keys(hass, init_integration) == EXISTING_KEYS | EXTRA_KEYS
+
+
+async def test_options_tell_similar_holdings_apart(
+    hass: HomeAssistant, init_integration: MockConfigEntry
+) -> None:
+    """The same security twice, and assets that have no name of their own."""
+    coordinator = init_integration.runtime_data.coordinators[MOCK_PORTFOLIO_ID]
+    twin = {**_holding("twin", 200), "asset": HOLDINGS[0]["asset"]}
+    first = {**HOLDINGS[0], "earliestActivityDate": "2024-01-15T00:00:00Z"}
+    twin["earliestActivityDate"] = "2025-02-01"
+    house = {**_holding("house", 9), "asset": {"type": "real_estate"}}
+    coordinator.data = {**coordinator.data, "holdings": [first, twin, house]}
+
+    result = await hass.config_entries.options.async_init(init_integration.entry_id)
+    _marker, selector = _field(result)
+    assert [option["label"] for option in selector.config["options"]] == [
+        "Name etf (ISIN-etf), 1100.00 EUR, 2024-01-15",
+        "Name etf (ISIN-etf), 200.00 EUR, 2025-02-01",
+        "Real estate",
+    ]
 
 
 async def test_options_keep_the_selection_while_parqet_is_unreachable(
@@ -269,7 +303,9 @@ async def test_options_keep_the_selection_while_parqet_is_unreachable(
     )
     await hass.async_block_till_done()
     assert init_integration.options[CONF_SCAN_INTERVAL] == 30
-    assert init_integration.options[CONF_EXCLUDED_HOLDINGS] == ["etp"]
+    assert init_integration.options[CONF_EXCLUDED_HOLDINGS] == {
+        MOCK_PORTFOLIO_ID: ["etp"]
+    }
 
 
 async def test_diagnostics_hide_the_excluded_holdings(

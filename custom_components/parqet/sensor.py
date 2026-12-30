@@ -478,20 +478,17 @@ def _value_without_excluded(
     if not isinstance(holdings, list):
         return None
     included = [
-        holding
+        holding.get("performance")
         for holding in holdings
         if holding.get("id") not in excluded
         and (holding.get("asset") or {}).get("type") != "cash"
         and not holding.get("isLocked")
     ]
-    values = [
-        value
-        for holding in included
-        if isinstance(value := _resolve_path(holding, value_path), int | float)
-    ]
-    if included and not values:
+    if not all(included):
         return None
-    return sum(values)
+    # Parqet sends null for the dividends of a holding that never paid any.
+    path = value_path.removeprefix("performance.")
+    return sum(_resolve_path(performance, path) or 0 for performance in included)
 
 
 def _remove_exclusion_sensors(hass: HomeAssistant, portfolio_id: str) -> None:
@@ -549,7 +546,7 @@ async def async_setup_entry(
     portfolio_meta: dict[str, dict[str, str]] = entry.data.get(
         CONF_PORTFOLIO_META, {}
     )
-    excluded = set(entry.options.get(CONF_EXCLUDED_HOLDINGS, []))
+    excluded_holdings = entry.options.get(CONF_EXCLUDED_HOLDINGS, {})
     entities: list[SensorEntity] = []
     for portfolio_id, coordinator in runtime.coordinators.items():
         meta = portfolio_meta.get(portfolio_id, {})
@@ -565,8 +562,7 @@ async def async_setup_entry(
             )
             for description in ALL_SENSORS
         )
-        holdings = (coordinator.data or {}).get("holdings") or []
-        if any(holding.get("id") in excluded for holding in holdings):
+        if excluded := excluded_holdings.get(portfolio_id):
             entities.extend(
                 ParqetExclusionSensor(
                     coordinator,
@@ -575,6 +571,7 @@ async def async_setup_entry(
                     portfolio_id=portfolio_id,
                     portfolio_name=portfolio_name,
                     currency=coordinator.currency,
+                    excluded=set(excluded),
                 )
                 for description in EXCLUSION_SENSORS
             )
@@ -957,14 +954,16 @@ class ParqetSensor(ParqetEntity, SensorEntity):
 class ParqetExclusionSensor(ParqetSensor):
     """A portfolio figure without the holdings excluded in the options."""
 
+    def __init__(self, *args: Any, excluded: set[str], **kwargs: Any) -> None:
+        """Initialize the sensor; changed options reload the entry."""
+        super().__init__(*args, **kwargs)
+        self._excluded = excluded
+
     @property
     def native_value(self) -> float | None:
         """Return the sum over the remaining holdings."""
         if self.coordinator.data is None:
             return None
-        excluded = set(
-            self.coordinator.config_entry.options.get(CONF_EXCLUDED_HOLDINGS, [])
-        )
         return _value_without_excluded(
-            self.coordinator.data, excluded, self.entity_description.value_path
+            self.coordinator.data, self._excluded, self.entity_description.value_path
         )

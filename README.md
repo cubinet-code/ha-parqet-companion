@@ -164,7 +164,7 @@ To total several Parqet accounts, see [Multiple Parqet accounts](#multiple-parqe
 
 ### Sensors without excluded holdings
 
-Some holdings can distort your figures, for example a transferred position whose purchase price Parqet doesn't know. Pick them under **Holdings to exclude** in the options, and each portfolio that contains one of them gets four more sensors: total value, unrealized gain, realized gain and dividends, each "(without excluded holdings)".
+Some holdings can distort your figures, for example a transferred position whose purchase price Parqet doesn't know. Pick them under **Holdings to exclude** in the options, and each portfolio you picked one from gets four more sensors: total value, unrealized gain, realized gain and dividends, each "(without excluded holdings)".
 
 - Nothing changes for the other sensors, the account total, Parqet Combined or the cards. They still include every holding.
 - Cash accounts are always left out, because Parqet books gains and dividends on the security and again on the cash account. The total value is therefore lower than in Parqet, even apart from the holdings you exclude.
