@@ -6,36 +6,58 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.14"
       - run: pip install ruff
       - run: ruff check custom_components/parqet/
 
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.13"
-      - name: Install test dependencies at the declared Home Assistant floor
+          python-version: "3.14"
+      - name: Install the latest Home Assistant and its test helpers
+        run: pip install pytest-homeassistant
+      - run: python -m pytest tests/ -v
+
+  test-minimum:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      # pytest-homeassistant starts at 2026.11. Until hacs.json asks for that,
+      # test the minimum with its predecessor, which has another import name.
+      # Raise the version together with hacs.json: 0.13.354 is for 2026.8.0.
+      - name: Install the minimum Home Assistant from hacs.json
         run: |
           HA_VERSION=$(python -c 'import json; print(json.load(open("hacs.json"))["homeassistant"])')
-          pip install pytest pytest-asyncio pytest-homeassistant-custom-component "homeassistant==$HA_VERSION"
+          pip install "homeassistant==$HA_VERSION" pytest-homeassistant-custom-component==0.13.354 \
+            -c "https://raw.githubusercontent.com/home-assistant/core/$HA_VERSION/homeassistant/package_constraints.txt"
+          sed -i 's/pytest_homeassistant\.common/pytest_homeassistant_custom_component.common/' tests/*.py
       - run: python -m pytest tests/ -v
 
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "26"
       - run: npm ci
-      - run: npx rollup -c --environment BUILD:production
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm run build
