@@ -57,6 +57,7 @@ async def _setup(
 ) -> MockConfigEntry:
     """Set up (or reload) an account tracking one portfolio per given currency."""
     data = {
+        **(entry.data if entry else {}),
         "auth_implementation": "parqet",
         "token": {"access_token": "x", "expires_at": 99999999999},
         "user_id": "user",
@@ -132,6 +133,34 @@ async def test_mixed_currencies_are_converted_by_parqet(
     assert state.attributes["portfolio_count"] == 3
     assert api.async_get_performance.await_count == 4
     api.async_get_performance.assert_awaited_with(["p1", "p2", "p3"], "max", "EUR")
+
+
+async def test_total_keeps_its_currency_when_the_majority_changes(
+    hass: HomeAssistant, api: AsyncMock
+) -> None:
+    """A new unit would stop the long-term statistics of the total."""
+    entry = await _setup(hass, api, {"p1": "EUR", "p2": "USD"})
+    assert hass.states.get(TOTAL).attributes["unit_of_measurement"] == "EUR"
+
+    await _setup(hass, api, {"p1": "EUR", "p2": "USD", "p3": "USD"}, entry)
+    assert hass.states.get(TOTAL).attributes["unit_of_measurement"] == "EUR"
+
+    # Nothing is in EUR any more, so there is no reason to keep it.
+    await _setup(hass, api, {"p2": "USD", "p3": "USD"}, entry)
+    assert hass.states.get(TOTAL).attributes["unit_of_measurement"] == "USD"
+
+
+async def test_large_mixed_accounts_respect_the_request_limit(
+    hass: HomeAssistant, api: AsyncMock
+) -> None:
+    """Parqet accepts at most 25 portfolios per request."""
+    currencies = {f"q{i}": "EUR" for i in range(25)} | {"p3": "USD"}
+    with patch.dict(VALUES_EUR, {f"q{i}": 1.0 for i in range(25)}):
+        await _setup(hass, api, currencies)
+
+    assert max(len(c.args[0]) for c in api.async_get_performance.await_args_list) == 25
+    state = hass.states.get(TOTAL)
+    assert (state.state, state.attributes["portfolio_count"]) == ("75.0", 26)
 
 
 async def test_total_follows_updates_and_is_never_partial(

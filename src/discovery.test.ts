@@ -229,6 +229,18 @@ describe('discoverPortfolios', () => {
       expect(discoverPortfolios(hass).map((p) => p.portfolioId)).toEqual(['pa', 'pb', 'po']);
     });
 
+    it('is not listed when hass.entities is unavailable either', () => {
+      const states = Object.fromEntries(
+        ['a', 'b', 'account'].flatMap((name) => ['total_value', 'xirr', 'fees'].map((key) => {
+          const id = `sensor.${name}_${key}`;
+          const portfolio_id = name === 'account' ? 'account_total_entry_1' : name;
+          return [id, makeState({ entity_id: id, attributes: { entry_id: 'entry_1', portfolio_id } })];
+        })),
+      );
+      const result = discoverPortfolios({ states, connection: hass.connection } as Hass);
+      expect(result.map((p) => p.portfolioId)).toEqual(['a', 'b']);
+    });
+
     it('stands for all portfolios of its account when selected in a card', () => {
       const result = discoverPortfoliosForCard(hass, 'total');
       expect(result.portfolios.map((p) => p.portfolioId)).toEqual(['pa', 'pb']);

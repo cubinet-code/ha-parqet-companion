@@ -57,7 +57,7 @@ function isCombinedDevice(device?: HassDeviceRegistryEntry): boolean {
 }
 
 /** Return the account entry a "Parqet Account" total device belongs to. */
-function accountTotalEntryId(device?: HassDeviceRegistryEntry): string | null {
+export function accountTotalEntryId(device?: HassDeviceRegistryEntry): string | null {
   for (const [domain, value] of device?.identifiers ?? []) {
     if (domain === 'parqet' && value?.startsWith(ACCOUNT_TOTAL_PREFIX)) {
       return value.slice(ACCOUNT_TOTAL_PREFIX.length);
@@ -174,6 +174,7 @@ function _discoverViaStateScan(hass: Hass, _deviceId?: string): DiscoveredPortfo
     if (!entityId.startsWith('sensor.') || !entityId.includes('_total_value')) continue;
 
     const attrs = entity.attributes as Record<string, unknown>;
+    if (String(attrs['portfolio_id'] ?? '').startsWith(ACCOUNT_TOTAL_PREFIX)) continue;
     const prefix = entityId.slice(0, entityId.length - prefixLen);
 
     // Build sensors dict (keys from entity ID suffix — may be translated, but

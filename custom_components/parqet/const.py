@@ -45,6 +45,9 @@ ENTRY_TYPE_COMBINED = "combined"
 COMBINED_UNIQUE_ID = "combined_accounts"
 # Prefix of the per-account total device; the cards rely on it too (const.ts).
 ACCOUNT_TOTAL_PREFIX = "account_total_"
+CONF_TOTAL_CURRENCY = "total_currency"
+# Parqet rejects /performance requests with more portfolios than this.
+MAX_PORTFOLIOS_PER_REQUEST = 25
 SIGNAL_ACCOUNTS_UPDATED = f"{DOMAIN}_accounts_updated"
 
 # Options

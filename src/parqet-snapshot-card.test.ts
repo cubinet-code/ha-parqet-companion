@@ -158,6 +158,22 @@ describe('ParqetSnapshotCard', () => {
     expect(card._data.total_daily_pl).toBe(500.0);
   });
 
+  it('asks for a single portfolio instead of showing the first one of an account', () => {
+    const sendMessagePromise = vi.fn();
+    const card = new SnapshotCard();
+    card.setConfig({ type: 'custom:parqet-snapshot-card', device_id: 'total' });
+    card.hass = {
+      states: {},
+      devices: { total: { id: 'total', name: 'Parqet Account', identifiers: [['parqet', 'account_total_e1']] } },
+      connection: { sendMessagePromise },
+    } as unknown as Hass;
+    card.connectedCallback();
+
+    expect(card._isAccountTotal).toBe(true);
+    expect(card._portfolio).toBeNull();
+    expect(sendMessagePromise).not.toHaveBeenCalled();
+  });
+
   it('keeps a stale configured device empty', () => {
     const hass = makeDiscoveryHass();
     const card = new SnapshotCard();
