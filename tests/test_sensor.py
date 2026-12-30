@@ -7,7 +7,7 @@ from unittest.mock import MagicMock
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.parqet import ParqetAccountRuntime
 from custom_components.parqet.const import (
@@ -93,7 +93,7 @@ class TestResolvePath:
     def test_total_value(self) -> None:
         """Test extracting total portfolio value."""
         value = _resolve_path(MOCK_PERFORMANCE, "performance.valuation.atIntervalEnd")
-        assert value == 3047017.45
+        assert value == 11000.50
 
     def test_xirr_not_multiplied(self) -> None:
         """Test XIRR is returned as-is (API already returns percentage)."""
@@ -110,45 +110,45 @@ class TestResolvePath:
         value = _resolve_path(
             MOCK_PERFORMANCE, "performance.unrealizedGains.inInterval.gainGross"
         )
-        assert value == 138540.77
+        assert value == 1500.25
 
     def test_unrealized_gain_net(self) -> None:
         """Test extracting unrealized gain (net)."""
         value = _resolve_path(
             MOCK_PERFORMANCE, "performance.unrealizedGains.inInterval.gainNet"
         )
-        assert value == 130000.00
+        assert value == 1200.00
 
     def test_realized_gain(self) -> None:
         """Test extracting realized gain."""
         value = _resolve_path(
             MOCK_PERFORMANCE, "performance.realizedGains.inInterval.gainGross"
         )
-        assert value == 264456.98
+        assert value == 2500.75
 
     def test_dividends(self) -> None:
         """Test extracting dividends."""
         value = _resolve_path(
             MOCK_PERFORMANCE, "performance.dividends.inInterval.gainGross"
         )
-        assert value == 6572.26
+        assert value == 300.25
 
     def test_fees(self) -> None:
         """Test extracting fees."""
         value = _resolve_path(MOCK_PERFORMANCE, "performance.fees.inInterval.fees")
-        assert value == 31118.37
+        assert value == 100.50
 
     def test_taxes(self) -> None:
         """Test extracting taxes."""
         value = _resolve_path(MOCK_PERFORMANCE, "performance.taxes.inInterval.taxes")
-        assert value == 19220.49
+        assert value == 200.50
 
     def test_valuation_start(self) -> None:
         """Test extracting valuation at interval start."""
         value = _resolve_path(
             MOCK_PERFORMANCE, "performance.valuation.atIntervalStart"
         )
-        assert value == 2900000.00
+        assert value == 9500.00
 
     def test_null_kpis(self) -> None:
         """Test that null kpis returns None."""
@@ -182,7 +182,7 @@ class TestAggregateSensors:
         """Test total value aggregation across loaded portfolios."""
         assert _aggregate_value(
             [MOCK_PERFORMANCE, MOCK_PERFORMANCE], self._description("total_value")
-        ) == 6094034.9
+        ) == 22001.00
 
     def test_percentages_are_not_aggregate_sensors(self) -> None:
         """Test non-additive percentage KPIs are excluded from combined sensors."""

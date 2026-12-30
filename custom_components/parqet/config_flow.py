@@ -18,7 +18,7 @@ from homeassistant.config_entries import (
     SOURCE_RECONFIGURE,
     ConfigEntry,
     ConfigFlowResult,
-    OptionsFlow,
+    OptionsFlowWithReload,
 )
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import aiohttp_client, config_entry_oauth2_flow
@@ -522,7 +522,7 @@ def _account_title_suffix(user_info: Mapping[str, Any]) -> str:
     return f"account {user_id[-6:]}" if user_id else "account"
 
 
-class ParqetOptionsFlowHandler(OptionsFlow):
+class ParqetOptionsFlowHandler(OptionsFlowWithReload):
     """Handle Parqet account options (apply to every portfolio in the entry)."""
 
     async def async_step_init(

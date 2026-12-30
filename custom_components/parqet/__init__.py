@@ -22,6 +22,7 @@ from homeassistant.exceptions import (
     ConfigEntryNotReady,
 )
 from homeassistant.helpers import aiohttp_client, config_entry_oauth2_flow
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
@@ -63,6 +64,8 @@ from .snapshot_ws import async_register_snapshot_ws
 from .websocket_api import async_register_websocket_api
 
 _LOGGER = logging.getLogger(__name__)
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.CALENDAR]
 COMBINED_PLATFORMS: list[Platform] = [Platform.SENSOR]
@@ -109,39 +112,38 @@ def _migrate_combined_registry_ownership(
 ) -> None:
     """Move legacy aggregate registry records to the explicit Combined entry."""
     device_registry = dr.async_get(hass)
-    device = device_registry.async_get_device(
-        identifiers={(DOMAIN, COMBINED_UNIQUE_ID)}
-    )
-    if device is None:
-        # No legacy aggregate device means there is nothing to re-own; the
-        # aggregate entities have always lived on it.
-        return
-
     entity_registry = er.async_get(hass)
+    identifier = (DOMAIN, COMBINED_UNIQUE_ID)
     unique_id_prefix = f"{COMBINED_UNIQUE_ID}_"
-    for registry_entry in er.async_entries_for_device(
-        entity_registry, device.id, include_disabled_entities=True
-    ):
-        if (
-            registry_entry.platform == DOMAIN
-            and registry_entry.unique_id.startswith(unique_id_prefix)
-            and registry_entry.config_entry_id != entry.entry_id
-        ):
-            entity_registry.async_update_entity(
-                registry_entry.entity_id,
-                config_entry_id=entry.entry_id,
-            )
 
-    if entry.entry_id not in device.config_entries:
-        device_registry.async_update_device(
-            device.id,
-            add_config_entry_id=entry.entry_id,
+    # HA gives every config entry its own device, so a legacy aggregate device
+    # that was shared between accounts shows up here once per account.
+    for device in device_registry.async_get_devices(identifiers={identifier}):
+        if device.config_entry_id == entry.entry_id:
+            continue
+        owned = device_registry.async_get_device_by_identifier(
+            identifier, entry.entry_id
         )
-    for old_entry_id in device.config_entries - {entry.entry_id}:
-        device_registry.async_update_device(
-            device.id,
-            remove_config_entry_id=old_entry_id,
-        )
+        # Entities must change owner first: HA deletes those still belonging to
+        # the old entry when their device moves or goes away.
+        for registry_entry in er.async_entries_for_device(
+            entity_registry, device.id, include_disabled_entities=True
+        ):
+            if (
+                registry_entry.platform == DOMAIN
+                and registry_entry.unique_id.startswith(unique_id_prefix)
+            ):
+                entity_registry.async_update_entity(
+                    registry_entry.entity_id,
+                    config_entry_id=entry.entry_id,
+                    device_id=owned.id if owned else device.id,
+                )
+        if owned is None:
+            device_registry.async_update_device(
+                device.id, new_config_entry_id=entry.entry_id
+            )
+        else:
+            device_registry.async_remove_device(device.id)
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
@@ -169,11 +171,15 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: ParqetConfigEntry
 ) -> bool:
     """Set up Parqet from an account or Combined config entry."""
+    if entry.version < 2:
+        # Still v1 after migration: the account's primary entry merges this one
+        # and then removes it. Should that merge fail, HA retries this entry.
+        raise ConfigEntryNotReady("Waiting to be merged into the main account entry")
+
     if entry.data.get(CONF_ENTRY_TYPE) == ENTRY_TYPE_COMBINED:
         _migrate_combined_registry_ownership(hass, entry)
         entry.runtime_data = ParqetCombinedRuntime()
         await hass.config_entries.async_forward_entry_setups(entry, COMBINED_PLATFORMS)
-        entry.async_on_unload(entry.add_update_listener(_async_update_listener))
         return True
 
     try:
@@ -299,16 +305,8 @@ async def async_setup_entry(
             async_dispatcher_send(hass, SIGNAL_ACCOUNTS_UPDATED, None)
 
     entry.async_on_unload(entry.async_on_state_change(_notify_combined_when_loaded))
-    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
     return True
-
-
-async def _async_update_listener(
-    hass: HomeAssistant, entry: ParqetConfigEntry
-) -> None:
-    """Handle options update by reloading the entry."""
-    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(
