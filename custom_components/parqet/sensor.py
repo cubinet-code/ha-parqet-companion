@@ -651,7 +651,7 @@ class ParqetAccountTotalSensor(SensorEntity):
         self._sources = sources
         self._entry_id = entry.entry_id
         self._portfolio_count = sum(len(source.portfolio_ids) for source in sources)
-        total_id = f"{ACCOUNT_TOTAL_PREFIX}{entry.entry_id}"
+        self._total_id = total_id = f"{ACCOUNT_TOTAL_PREFIX}{entry.entry_id}"
         self._attr_unique_id = f"{total_id}_{description.key}"
         self._attr_entity_registry_enabled_default = (
             description.entity_registry_enabled_default
@@ -710,6 +710,7 @@ class ParqetAccountTotalSensor(SensorEntity):
         ]
         return {
             "entry_id": self._entry_id,
+            "portfolio_id": self._total_id,
             "portfolio_count": self._portfolio_count,
             "holdings_count": len(active),
             "top_holdings": _top_holdings(active),

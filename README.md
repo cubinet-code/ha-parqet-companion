@@ -155,7 +155,7 @@ Each portfolio creates **22 sensors** and **1 calendar entity**. Core sensors ar
 If you track two or more portfolios of one Parqet account, the integration also creates a **Parqet Account** device that totals them. It has the same sensors as a portfolio except the percentages, because XIRR, TTWROR and returns cannot be added up. For a small dashboard tile with everything you own, use `sensor.parqet_account_total_value`.
 
 - Portfolios that share a currency are added up from data that is already there, without extra Parqet requests.
-- If the currencies differ, Parqet converts the total into the currency most of your portfolios use (EUR if it's a tie). This takes one extra request per update.
+- If the currencies differ, Parqet converts the total into the currency most of your portfolios use (EUR if it's a tie) and keeps using it, so the history stays intact. This takes one extra request per update, or one per 25 portfolios.
 - If one portfolio can't be updated, the total becomes unavailable instead of showing a sum that is too low.
 
 To total several Parqet accounts, see [Multiple Parqet accounts](#multiple-parqet-accounts).

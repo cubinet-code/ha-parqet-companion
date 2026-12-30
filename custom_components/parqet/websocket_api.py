@@ -505,9 +505,13 @@ async def _async_get_performance(
         )
         return
 
-    currency = common_currency(
-        runtime.coordinators[pid].currency for pid in requested_ids
-    )
+    if runtime.total_sources and set(requested_ids) == set(runtime.coordinators):
+        # "All portfolios" on the card must match the account total sensors.
+        currency = runtime.total_sources[0].currency
+    else:
+        currency = common_currency(
+            runtime.coordinators[pid].currency for pid in requested_ids
+        )
     try:
         data = await _async_fetch_performance(
             runtime, requested_ids, msg["interval"], currency

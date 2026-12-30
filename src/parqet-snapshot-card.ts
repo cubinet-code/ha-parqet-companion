@@ -7,7 +7,7 @@ import type {
   DiscoveredPortfolio,
 } from './types';
 import { fmtCurrency, fmtPct, resolveCurrencySymbol, valueClass } from './utils';
-import { discoverPortfoliosForCard } from './discovery';
+import { accountTotalEntryId, discoverPortfoliosForCard } from './discovery';
 import { languageFromHass, localeForHass, t } from './localize';
 import './components/loading-spinner';
 
@@ -76,6 +76,7 @@ export class ParqetSnapshotCard extends LitElement {
   @state() _loading = false;
   @state() _error = '';
   @state() _notEnabled = false;
+  @state() _isAccountTotal = false;
   @state() private _sortBy: 'name' | 'value' | 'pl' | 'plPct' | 'weight' = 'pl';
   @state() private _sortAsc = false;
 
@@ -144,6 +145,9 @@ export class ParqetSnapshotCard extends LitElement {
     if (!this.hass?.states) return;
 
     const deviceId = this._config?.device_id;
+    // Snapshots are kept per portfolio; showing just the first would mislead.
+    this._isAccountTotal = Boolean(deviceId && accountTotalEntryId(this.hass.devices?.[deviceId]));
+    if (this._isAccountTotal) return;
     const discovery = discoverPortfoliosForCard(this.hass, deviceId);
     if (discovery.portfolios.length === 0) return;
 
@@ -222,6 +226,10 @@ export class ParqetSnapshotCard extends LitElement {
               <span class="subtitle">${t('snapshot.compare', this.hass)} ${this._fmtSnapshot(this._data.snapshot_taken_at)}</span>
             ` : ''}
           </div>
+        ` : ''}
+
+        ${this._isAccountTotal ? html`
+          <div class="info">${t('snapshot.pickPortfolio', this.hass)}</div>
         ` : ''}
 
         ${this._notEnabled ? html`

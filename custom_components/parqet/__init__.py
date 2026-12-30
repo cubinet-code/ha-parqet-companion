@@ -45,6 +45,7 @@ from .const import (
     CONF_SNAPSHOT_HOUR,
     CONF_SNAPSHOT_MINUTE,
     CONF_SNAPSHOT_WEEKDAYS_ONLY,
+    CONF_TOTAL_CURRENCY,
     DEFAULT_CURRENCY,
     DEFAULT_INTERVAL,
     DEFAULT_SNAPSHOT_HOUR,
@@ -52,6 +53,7 @@ from .const import (
     DEFAULT_SNAPSHOT_WEEKDAYS_ONLY,
     DOMAIN,
     ENTRY_TYPE_COMBINED,
+    MAX_PORTFOLIOS_PER_REQUEST,
     SIGNAL_ACCOUNTS_UPDATED,
 )
 from .coordinator import ParqetDataUpdateCoordinator, common_currency
@@ -182,27 +184,41 @@ async def _async_account_total_sources(
 
     Portfolios in one currency are already polled, so summing them is free.
     Mixed currencies cannot be summed; there Parqet has to convert them, which
-    costs one extra request per poll.
+    costs one extra request per poll (for up to 25 portfolios).
     """
     portfolios = list(runtime.coordinators.values())
     currencies = [c.currency for c in portfolios]
-    if len(set(currencies)) == 1:
+
+    # Keep the currency for as long as a portfolio uses it: a new unit would stop
+    # the long-term statistics of the total sensors.
+    total_currency = entry.data.get(CONF_TOTAL_CURRENCY)
+    if total_currency not in currencies:
+        total_currency = common_currency(currencies)
+        hass.config_entries.async_update_entry(
+            entry, data={**entry.data, CONF_TOTAL_CURRENCY: total_currency}
+        )
+
+    if set(currencies) == {total_currency}:
         return portfolios
 
-    total = ParqetDataUpdateCoordinator(
-        hass,
-        runtime.api,
-        f"{ACCOUNT_TOTAL_PREFIX}{entry.entry_id}",
-        "account total",
-        interval,
-        scan_interval_min,
-        config_entry=entry,
-        currency=common_currency(currencies),
-        portfolio_ids=list(runtime.coordinators),
-    )
+    portfolio_ids = list(runtime.coordinators)
+    totals = [
+        ParqetDataUpdateCoordinator(
+            hass,
+            runtime.api,
+            f"{ACCOUNT_TOTAL_PREFIX}{entry.entry_id}",
+            "account total",
+            interval,
+            scan_interval_min,
+            config_entry=entry,
+            currency=total_currency,
+            portfolio_ids=portfolio_ids[start : start + MAX_PORTFOLIOS_PER_REQUEST],
+        )
+        for start in range(0, len(portfolio_ids), MAX_PORTFOLIOS_PER_REQUEST)
+    ]
     # Not a first refresh: a failing total must not block the portfolios.
-    await total.async_refresh()
-    return [total]
+    await asyncio.gather(*(total.async_refresh() for total in totals))
+    return totals
 
 
 def _remove_account_total_device(
