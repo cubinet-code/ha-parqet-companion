@@ -258,6 +258,10 @@ A standalone card that captures per-holding closing prices at a user-configured 
 
 Daily P&L is shown starting the day after the first snapshot is taken.
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/cubinet-code/ha-parqet-companion/main/docs/screenshots/snapshot.png" alt="Daily Snapshot Card" width="700">
+</p>
+
 ### Snapshot Card Options
 
 | Option | Type | Default | Description |
