@@ -1,10 +1,16 @@
 {
   "domain": "parqet",
   "name": "Parqet Companion",
+  "categories": [
+    "finance"
+  ],
   "codeowners": [
     "@cubinet-code"
   ],
   "config_flow": true,
+  "connectivity": [
+    "cloud"
+  ],
   "dependencies": [
     "http",
     "frontend"

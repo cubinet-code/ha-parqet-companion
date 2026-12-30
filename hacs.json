@@ -1,5 +1,4 @@
 {
   "name": "Parqet Companion",
-  "homeassistant": "2025.3.0",
-  "render_readme": true
+  "homeassistant": "2026.8.0"
 }
