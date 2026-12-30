@@ -15,6 +15,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "The request was refused; `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -61,6 +71,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "The request was refused; `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -103,13 +123,9 @@
             "in": "query",
             "schema": {
               "default": null,
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
+              "type": [
+                "string",
+                "null"
               ]
             }
           },
@@ -226,12 +242,78 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "The request was refused; `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorDto"
+                }
+              }
+            }
           }
         },
         "security": [
           {
             "connect": [
               "portfolio:read"
+            ]
+          }
+        ],
+        "summary": ""
+      },
+      "delete": {
+        "description": "This endpoint is used to delete activities from a specified portfolio. Activities that do not exist or do not belong to the portfolio are ignored and not included in `deletedActivities`.",
+        "operationId": "activities_delete",
+        "parameters": [
+          {
+            "name": "portfolioId",
+            "required": true,
+            "in": "path",
+            "description": "Id of the parqet portfolio",
+            "schema": {
+              "example": "68dbc0b6cf3c111e1be1d411",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteActivitiesBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteActivitiesDto_Output"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused; `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "connect": [
+              "portfolio:write"
             ]
           }
         ],
@@ -250,6 +332,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PortfolioListResponseDto_Output"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused; `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorDto"
                 }
               }
             }
@@ -285,6 +377,74 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PortfolioCreationResponseDto_Output"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused; `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "connect": [
+              "portfolio:write"
+            ]
+          }
+        ],
+        "summary": ""
+      }
+    },
+    "/portfolios/{portfolioId}/sub-accounts": {
+      "post": {
+        "description": "Create new Sub-Accounts for the specified Portfolio. \n\nSub-Accounts allow a portfolio to have multiple distinct positions for the same asset",
+        "operationId": "portfolios_sub_account_create",
+        "parameters": [
+          {
+            "name": "portfolioId",
+            "required": true,
+            "in": "path",
+            "description": "Id of the parqet portfolio",
+            "schema": {
+              "example": "68dbc0b6cf3c111e1be1d411",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubAccountsCreationBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubAccountsCreationResponseDto_Output"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused; `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorDto"
                 }
               }
             }
@@ -336,6 +496,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "The request was refused; `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -381,6 +551,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CustomHoldingCreateUserManagedQuotesResponseDto_Output"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused; `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorDto"
                 }
               }
             }
@@ -432,6 +612,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "The request was refused; `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -477,6 +667,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HoldingCreationResponseDto_Output"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused; `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorDto"
                 }
               }
             }
@@ -528,6 +728,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "The request was refused; `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -573,6 +783,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HoldingCreationResponseDto_Output"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused; `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorDto"
                 }
               }
             }
@@ -624,6 +844,87 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "The request was refused; `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "connect": [
+              "portfolio:write"
+            ]
+          }
+        ],
+        "summary": ""
+      }
+    },
+    "/portfolios/{portfolioId}/holdings/{holdingId}": {
+      "patch": {
+        "description": "Update the external ID or assigned tags of an existing holding of any asset type. Provide externalId, tagIds, or both. Omitted fields stay unchanged; tagIds replaces all assigned tags and an empty array removes them. Tags must already exist and be accessible to the portfolio owner.\n\nThe external ID can be used to create a logical connection between the data stored in parqet and the original data source of the user (e.g. the broker). IDs must be unique within the portfolio.\n\nFor new security holdings, create the activities first, then retrieve the portfolio's holdings and use the holding ID to set the external ID.",
+        "operationId": "portfolios_holdings_update",
+        "parameters": [
+          {
+            "name": "portfolioId",
+            "required": true,
+            "in": "path",
+            "description": "Id of the parqet portfolio",
+            "schema": {
+              "example": "68dbc0b6cf3c111e1be1d411",
+              "type": "string"
+            }
+          },
+          {
+            "name": "holdingId",
+            "required": true,
+            "in": "path",
+            "description": "Id of the parqet holding",
+            "schema": {
+              "example": "68dbc0b6cf3c111e1be1d411",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HoldingUpdateBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldingUpdateResponseDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, portfolio or holding not found, external ID already assigned, or tags not assignable."
+          },
+          "403": {
+            "description": "The request was refused; `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -659,6 +960,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HoldingsRetrieveResponseDto_Output"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused; `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorDto"
                 }
               }
             }
@@ -699,6 +1010,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "The request was refused; `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -735,6 +1056,37 @@
       }
     },
     "schemas": {
+      "ForbiddenErrorDto": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number",
+            "const": 403
+          },
+          "error": {
+            "type": "string",
+            "const": "Forbidden"
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "account_unavailable",
+              "insufficient_permissions"
+            ],
+            "description": "Why the request was refused:\n- `account_unavailable`: Parqet has suspended the user's account and refuses all requests on their behalf. This is not an authentication error: the access and refresh tokens stay valid, so keep them and do not ask the user to reconnect. Pause syncing for this user and retry later; requests succeed again as soon as the account is restored.\n- `insufficient_permissions`: the installation lacks a permission for the requested resource or action."
+          },
+          "message": {
+            "type": "string",
+            "description": "Human-readable explanation. Use `code` to handle the error."
+          }
+        },
+        "required": [
+          "statusCode",
+          "error",
+          "code",
+          "message"
+        ]
+      },
       "ConnectInfoDto_Output": {
         "type": "object",
         "properties": {
@@ -819,8 +1171,10 @@
                     "currency": {
                       "type": "string",
                       "enum": [
+                        "AED",
                         "ARS",
                         "AUD",
+                        "BHD",
                         "BRL",
                         "BWP",
                         "CAD",
@@ -850,6 +1204,9 @@
                         "PEN",
                         "PHP",
                         "PLN",
+                        "QAR",
+                        "RON",
+                        "RSD",
                         "RUB",
                         "SAR",
                         "SEK",
@@ -858,7 +1215,6 @@
                         "TRY",
                         "TWD",
                         "USD",
-                        "USDC",
                         "VND",
                         "ZAR",
                         "ZMW"
@@ -903,6 +1259,7 @@
                         "ffb",
                         "finanzen_zero",
                         "finvesto",
+                        "fnz_bank",
                         "flatex",
                         "fondsdepot_bank",
                         "generic_csv",
@@ -938,6 +1295,7 @@
                         "vanguard",
                         "v_bank",
                         "volksbank",
+                        "xtb",
                         "yuh"
                       ]
                     },
@@ -969,6 +1327,12 @@
                         "withdrawal"
                       ],
                       "example": "buy"
+                    },
+                    "subAccountId": {
+                      "type": "string",
+                      "pattern": "^\\w+::\\w+$",
+                      "description": "Identifier of a portfolio sub-account",
+                      "example": "67910d3879bf5f007acd4164::56910a3879bf5f007acd4539"
                     },
                     "assetIdentifierType": {
                       "type": "string",
@@ -1008,8 +1372,10 @@
                     "currency": {
                       "type": "string",
                       "enum": [
+                        "AED",
                         "ARS",
                         "AUD",
+                        "BHD",
                         "BRL",
                         "BWP",
                         "CAD",
@@ -1039,6 +1405,9 @@
                         "PEN",
                         "PHP",
                         "PLN",
+                        "QAR",
+                        "RON",
+                        "RSD",
                         "RUB",
                         "SAR",
                         "SEK",
@@ -1047,7 +1416,6 @@
                         "TRY",
                         "TWD",
                         "USD",
-                        "USDC",
                         "VND",
                         "ZAR",
                         "ZMW"
@@ -1092,6 +1460,7 @@
                         "ffb",
                         "finanzen_zero",
                         "finvesto",
+                        "fnz_bank",
                         "flatex",
                         "fondsdepot_bank",
                         "generic_csv",
@@ -1127,6 +1496,7 @@
                         "vanguard",
                         "v_bank",
                         "volksbank",
+                        "xtb",
                         "yuh"
                       ]
                     },
@@ -1158,6 +1528,12 @@
                         "withdrawal"
                       ],
                       "example": "buy"
+                    },
+                    "subAccountId": {
+                      "type": "string",
+                      "pattern": "^\\w+::\\w+$",
+                      "description": "Identifier of a portfolio sub-account",
+                      "example": "67910d3879bf5f007acd4164::56910a3879bf5f007acd4539"
                     },
                     "assetIdentifierType": {
                       "type": "string",
@@ -1194,8 +1570,10 @@
                     "currency": {
                       "type": "string",
                       "enum": [
+                        "AED",
                         "ARS",
                         "AUD",
+                        "BHD",
                         "BRL",
                         "BWP",
                         "CAD",
@@ -1225,6 +1603,9 @@
                         "PEN",
                         "PHP",
                         "PLN",
+                        "QAR",
+                        "RON",
+                        "RSD",
                         "RUB",
                         "SAR",
                         "SEK",
@@ -1233,7 +1614,6 @@
                         "TRY",
                         "TWD",
                         "USD",
-                        "USDC",
                         "VND",
                         "ZAR",
                         "ZMW"
@@ -1278,6 +1658,7 @@
                         "ffb",
                         "finanzen_zero",
                         "finvesto",
+                        "fnz_bank",
                         "flatex",
                         "fondsdepot_bank",
                         "generic_csv",
@@ -1313,6 +1694,7 @@
                         "vanguard",
                         "v_bank",
                         "volksbank",
+                        "xtb",
                         "yuh"
                       ]
                     },
@@ -1340,6 +1722,12 @@
                         "withdrawal"
                       ],
                       "example": "buy"
+                    },
+                    "subAccountId": {
+                      "type": "string",
+                      "pattern": "^\\w+::\\w+$",
+                      "description": "Identifier of a portfolio sub-account",
+                      "example": "67910d3879bf5f007acd4164::56910a3879bf5f007acd4539"
                     },
                     "assetIdentifierType": {
                       "type": "string",
@@ -1375,8 +1763,10 @@
                     "currency": {
                       "type": "string",
                       "enum": [
+                        "AED",
                         "ARS",
                         "AUD",
+                        "BHD",
                         "BRL",
                         "BWP",
                         "CAD",
@@ -1406,6 +1796,9 @@
                         "PEN",
                         "PHP",
                         "PLN",
+                        "QAR",
+                        "RON",
+                        "RSD",
                         "RUB",
                         "SAR",
                         "SEK",
@@ -1414,7 +1807,6 @@
                         "TRY",
                         "TWD",
                         "USD",
-                        "USDC",
                         "VND",
                         "ZAR",
                         "ZMW"
@@ -1459,6 +1851,7 @@
                         "ffb",
                         "finanzen_zero",
                         "finvesto",
+                        "fnz_bank",
                         "flatex",
                         "fondsdepot_bank",
                         "generic_csv",
@@ -1494,6 +1887,7 @@
                         "vanguard",
                         "v_bank",
                         "volksbank",
+                        "xtb",
                         "yuh"
                       ]
                     },
@@ -1525,6 +1919,12 @@
                         "withdrawal"
                       ],
                       "example": "buy"
+                    },
+                    "subAccountId": {
+                      "type": "string",
+                      "pattern": "^\\w+::\\w+$",
+                      "description": "Identifier of a portfolio sub-account",
+                      "example": "67910d3879bf5f007acd4164::56910a3879bf5f007acd4539"
                     },
                     "assetIdentifierType": {
                       "type": "string",
@@ -1561,8 +1961,10 @@
                     "currency": {
                       "type": "string",
                       "enum": [
+                        "AED",
                         "ARS",
                         "AUD",
+                        "BHD",
                         "BRL",
                         "BWP",
                         "CAD",
@@ -1592,6 +1994,9 @@
                         "PEN",
                         "PHP",
                         "PLN",
+                        "QAR",
+                        "RON",
+                        "RSD",
                         "RUB",
                         "SAR",
                         "SEK",
@@ -1600,7 +2005,6 @@
                         "TRY",
                         "TWD",
                         "USD",
-                        "USDC",
                         "VND",
                         "ZAR",
                         "ZMW"
@@ -1645,6 +2049,7 @@
                         "ffb",
                         "finanzen_zero",
                         "finvesto",
+                        "fnz_bank",
                         "flatex",
                         "fondsdepot_bank",
                         "generic_csv",
@@ -1680,6 +2085,7 @@
                         "vanguard",
                         "v_bank",
                         "volksbank",
+                        "xtb",
                         "yuh"
                       ]
                     },
@@ -1711,6 +2117,12 @@
                         "withdrawal"
                       ],
                       "example": "buy"
+                    },
+                    "subAccountId": {
+                      "type": "string",
+                      "pattern": "^\\w+::\\w+$",
+                      "description": "Identifier of a portfolio sub-account",
+                      "example": "67910d3879bf5f007acd4164::56910a3879bf5f007acd4539"
                     },
                     "assetIdentifierType": {
                       "type": "string",
@@ -1747,8 +2159,10 @@
                     "currency": {
                       "type": "string",
                       "enum": [
+                        "AED",
                         "ARS",
                         "AUD",
+                        "BHD",
                         "BRL",
                         "BWP",
                         "CAD",
@@ -1778,6 +2192,9 @@
                         "PEN",
                         "PHP",
                         "PLN",
+                        "QAR",
+                        "RON",
+                        "RSD",
                         "RUB",
                         "SAR",
                         "SEK",
@@ -1786,7 +2203,6 @@
                         "TRY",
                         "TWD",
                         "USD",
-                        "USDC",
                         "VND",
                         "ZAR",
                         "ZMW"
@@ -1831,6 +2247,7 @@
                         "ffb",
                         "finanzen_zero",
                         "finvesto",
+                        "fnz_bank",
                         "flatex",
                         "fondsdepot_bank",
                         "generic_csv",
@@ -1866,6 +2283,7 @@
                         "vanguard",
                         "v_bank",
                         "volksbank",
+                        "xtb",
                         "yuh"
                       ]
                     },
@@ -1892,6 +2310,12 @@
                         "withdrawal"
                       ],
                       "example": "buy"
+                    },
+                    "subAccountId": {
+                      "type": "string",
+                      "pattern": "^\\w+::\\w+$",
+                      "description": "Identifier of a portfolio sub-account",
+                      "example": "67910d3879bf5f007acd4164::56910a3879bf5f007acd4539"
                     },
                     "assetIdentifierType": {
                       "type": "string",
@@ -1927,8 +2351,10 @@
                     "currency": {
                       "type": "string",
                       "enum": [
+                        "AED",
                         "ARS",
                         "AUD",
+                        "BHD",
                         "BRL",
                         "BWP",
                         "CAD",
@@ -1958,6 +2384,9 @@
                         "PEN",
                         "PHP",
                         "PLN",
+                        "QAR",
+                        "RON",
+                        "RSD",
                         "RUB",
                         "SAR",
                         "SEK",
@@ -1966,7 +2395,6 @@
                         "TRY",
                         "TWD",
                         "USD",
-                        "USDC",
                         "VND",
                         "ZAR",
                         "ZMW"
@@ -2011,6 +2439,7 @@
                         "ffb",
                         "finanzen_zero",
                         "finvesto",
+                        "fnz_bank",
                         "flatex",
                         "fondsdepot_bank",
                         "generic_csv",
@@ -2046,6 +2475,7 @@
                         "vanguard",
                         "v_bank",
                         "volksbank",
+                        "xtb",
                         "yuh"
                       ]
                     },
@@ -2072,6 +2502,12 @@
                         "withdrawal"
                       ],
                       "example": "buy"
+                    },
+                    "subAccountId": {
+                      "type": "string",
+                      "pattern": "^\\w+::\\w+$",
+                      "description": "Identifier of a portfolio sub-account",
+                      "example": "67910d3879bf5f007acd4164::56910a3879bf5f007acd4539"
                     },
                     "assetIdentifierType": {
                       "type": "string",
@@ -2107,8 +2543,10 @@
                     "currency": {
                       "type": "string",
                       "enum": [
+                        "AED",
                         "ARS",
                         "AUD",
+                        "BHD",
                         "BRL",
                         "BWP",
                         "CAD",
@@ -2138,6 +2576,9 @@
                         "PEN",
                         "PHP",
                         "PLN",
+                        "QAR",
+                        "RON",
+                        "RSD",
                         "RUB",
                         "SAR",
                         "SEK",
@@ -2146,7 +2587,6 @@
                         "TRY",
                         "TWD",
                         "USD",
-                        "USDC",
                         "VND",
                         "ZAR",
                         "ZMW"
@@ -2191,6 +2631,7 @@
                         "ffb",
                         "finanzen_zero",
                         "finvesto",
+                        "fnz_bank",
                         "flatex",
                         "fondsdepot_bank",
                         "generic_csv",
@@ -2226,6 +2667,7 @@
                         "vanguard",
                         "v_bank",
                         "volksbank",
+                        "xtb",
                         "yuh"
                       ]
                     },
@@ -2257,6 +2699,12 @@
                         "withdrawal"
                       ],
                       "example": "buy"
+                    },
+                    "subAccountId": {
+                      "type": "string",
+                      "pattern": "^\\w+::\\w+$",
+                      "description": "Identifier of a portfolio sub-account",
+                      "example": "67910d3879bf5f007acd4164::56910a3879bf5f007acd4539"
                     },
                     "assetIdentifierType": {
                       "type": "string",
@@ -2354,8 +2802,10 @@
                     "currency": {
                       "type": "string",
                       "enum": [
+                        "AED",
                         "ARS",
                         "AUD",
+                        "BHD",
                         "BRL",
                         "BWP",
                         "CAD",
@@ -2385,6 +2835,9 @@
                         "PEN",
                         "PHP",
                         "PLN",
+                        "QAR",
+                        "RON",
+                        "RSD",
                         "RUB",
                         "SAR",
                         "SEK",
@@ -2393,7 +2846,6 @@
                         "TRY",
                         "TWD",
                         "USD",
-                        "USDC",
                         "VND",
                         "ZAR",
                         "ZMW"
@@ -2438,6 +2890,7 @@
                         "ffb",
                         "finanzen_zero",
                         "finvesto",
+                        "fnz_bank",
                         "flatex",
                         "fondsdepot_bank",
                         "generic_csv",
@@ -2473,6 +2926,7 @@
                         "vanguard",
                         "v_bank",
                         "volksbank",
+                        "xtb",
                         "yuh"
                       ]
                     },
@@ -2674,6 +3128,12 @@
                     "amountNet": {
                       "type": "number"
                     },
+                    "subAccount": {
+                      "type": "string",
+                      "pattern": "^\\w+::\\w+$",
+                      "description": "Identifier of a portfolio sub-account",
+                      "example": "67910d3879bf5f007acd4164::56910a3879bf5f007acd4539"
+                    },
                     "fx": {
                       "anyOf": [
                         {
@@ -2686,8 +3146,10 @@
                             "originalCurrency": {
                               "type": "string",
                               "enum": [
+                                "AED",
                                 "ARS",
                                 "AUD",
+                                "BHD",
                                 "BRL",
                                 "BWP",
                                 "CAD",
@@ -2717,6 +3179,9 @@
                                 "PEN",
                                 "PHP",
                                 "PLN",
+                                "QAR",
+                                "RON",
+                                "RSD",
                                 "RUB",
                                 "SAR",
                                 "SEK",
@@ -2725,7 +3190,6 @@
                                 "TRY",
                                 "TWD",
                                 "USD",
-                                "USDC",
                                 "VND",
                                 "ZAR",
                                 "ZMW"
@@ -2779,6 +3243,7 @@
                     "asset",
                     "amount",
                     "amountNet",
+                    "subAccount",
                     "fx"
                   ],
                   "additionalProperties": false,
@@ -2814,8 +3279,10 @@
                     "currency": {
                       "type": "string",
                       "enum": [
+                        "AED",
                         "ARS",
                         "AUD",
+                        "BHD",
                         "BRL",
                         "BWP",
                         "CAD",
@@ -2845,6 +3312,9 @@
                         "PEN",
                         "PHP",
                         "PLN",
+                        "QAR",
+                        "RON",
+                        "RSD",
                         "RUB",
                         "SAR",
                         "SEK",
@@ -2853,7 +3323,6 @@
                         "TRY",
                         "TWD",
                         "USD",
-                        "USDC",
                         "VND",
                         "ZAR",
                         "ZMW"
@@ -2898,6 +3367,7 @@
                         "ffb",
                         "finanzen_zero",
                         "finvesto",
+                        "fnz_bank",
                         "flatex",
                         "fondsdepot_bank",
                         "generic_csv",
@@ -2933,6 +3403,7 @@
                         "vanguard",
                         "v_bank",
                         "volksbank",
+                        "xtb",
                         "yuh"
                       ]
                     },
@@ -3134,6 +3605,12 @@
                     "amountNet": {
                       "type": "number"
                     },
+                    "subAccount": {
+                      "type": "string",
+                      "pattern": "^\\w+::\\w+$",
+                      "description": "Identifier of a portfolio sub-account",
+                      "example": "67910d3879bf5f007acd4164::56910a3879bf5f007acd4539"
+                    },
                     "fx": {
                       "anyOf": [
                         {
@@ -3146,8 +3623,10 @@
                             "originalCurrency": {
                               "type": "string",
                               "enum": [
+                                "AED",
                                 "ARS",
                                 "AUD",
+                                "BHD",
                                 "BRL",
                                 "BWP",
                                 "CAD",
@@ -3177,6 +3656,9 @@
                                 "PEN",
                                 "PHP",
                                 "PLN",
+                                "QAR",
+                                "RON",
+                                "RSD",
                                 "RUB",
                                 "SAR",
                                 "SEK",
@@ -3185,7 +3667,6 @@
                                 "TRY",
                                 "TWD",
                                 "USD",
-                                "USDC",
                                 "VND",
                                 "ZAR",
                                 "ZMW"
@@ -3243,6 +3724,7 @@
                     "asset",
                     "amount",
                     "amountNet",
+                    "subAccount",
                     "fx"
                   ],
                   "additionalProperties": false,
@@ -3266,8 +3748,10 @@
                     "currency": {
                       "type": "string",
                       "enum": [
+                        "AED",
                         "ARS",
                         "AUD",
+                        "BHD",
                         "BRL",
                         "BWP",
                         "CAD",
@@ -3297,6 +3781,9 @@
                         "PEN",
                         "PHP",
                         "PLN",
+                        "QAR",
+                        "RON",
+                        "RSD",
                         "RUB",
                         "SAR",
                         "SEK",
@@ -3305,7 +3792,6 @@
                         "TRY",
                         "TWD",
                         "USD",
-                        "USDC",
                         "VND",
                         "ZAR",
                         "ZMW"
@@ -3350,6 +3836,7 @@
                         "ffb",
                         "finanzen_zero",
                         "finvesto",
+                        "fnz_bank",
                         "flatex",
                         "fondsdepot_bank",
                         "generic_csv",
@@ -3385,6 +3872,7 @@
                         "vanguard",
                         "v_bank",
                         "volksbank",
+                        "xtb",
                         "yuh"
                       ]
                     },
@@ -3586,6 +4074,12 @@
                     "amountNet": {
                       "type": "number"
                     },
+                    "subAccount": {
+                      "type": "string",
+                      "pattern": "^\\w+::\\w+$",
+                      "description": "Identifier of a portfolio sub-account",
+                      "example": "67910d3879bf5f007acd4164::56910a3879bf5f007acd4539"
+                    },
                     "fx": {
                       "anyOf": [
                         {
@@ -3598,8 +4092,10 @@
                             "originalCurrency": {
                               "type": "string",
                               "enum": [
+                                "AED",
                                 "ARS",
                                 "AUD",
+                                "BHD",
                                 "BRL",
                                 "BWP",
                                 "CAD",
@@ -3629,6 +4125,9 @@
                                 "PEN",
                                 "PHP",
                                 "PLN",
+                                "QAR",
+                                "RON",
+                                "RSD",
                                 "RUB",
                                 "SAR",
                                 "SEK",
@@ -3637,7 +4136,6 @@
                                 "TRY",
                                 "TWD",
                                 "USD",
-                                "USDC",
                                 "VND",
                                 "ZAR",
                                 "ZMW"
@@ -3691,6 +4189,7 @@
                     "asset",
                     "amount",
                     "amountNet",
+                    "subAccount",
                     "fx"
                   ],
                   "additionalProperties": false,
@@ -3714,8 +4213,10 @@
                     "currency": {
                       "type": "string",
                       "enum": [
+                        "AED",
                         "ARS",
                         "AUD",
+                        "BHD",
                         "BRL",
                         "BWP",
                         "CAD",
@@ -3745,6 +4246,9 @@
                         "PEN",
                         "PHP",
                         "PLN",
+                        "QAR",
+                        "RON",
+                        "RSD",
                         "RUB",
                         "SAR",
                         "SEK",
@@ -3753,7 +4257,6 @@
                         "TRY",
                         "TWD",
                         "USD",
-                        "USDC",
                         "VND",
                         "ZAR",
                         "ZMW"
@@ -3798,6 +4301,7 @@
                         "ffb",
                         "finanzen_zero",
                         "finvesto",
+                        "fnz_bank",
                         "flatex",
                         "fondsdepot_bank",
                         "generic_csv",
@@ -3833,6 +4337,7 @@
                         "vanguard",
                         "v_bank",
                         "volksbank",
+                        "xtb",
                         "yuh"
                       ]
                     },
@@ -4034,6 +4539,12 @@
                     "amountNet": {
                       "type": "number"
                     },
+                    "subAccount": {
+                      "type": "string",
+                      "pattern": "^\\w+::\\w+$",
+                      "description": "Identifier of a portfolio sub-account",
+                      "example": "67910d3879bf5f007acd4164::56910a3879bf5f007acd4539"
+                    },
                     "fx": {
                       "anyOf": [
                         {
@@ -4046,8 +4557,10 @@
                             "originalCurrency": {
                               "type": "string",
                               "enum": [
+                                "AED",
                                 "ARS",
                                 "AUD",
+                                "BHD",
                                 "BRL",
                                 "BWP",
                                 "CAD",
@@ -4077,6 +4590,9 @@
                                 "PEN",
                                 "PHP",
                                 "PLN",
+                                "QAR",
+                                "RON",
+                                "RSD",
                                 "RUB",
                                 "SAR",
                                 "SEK",
@@ -4085,7 +4601,6 @@
                                 "TRY",
                                 "TWD",
                                 "USD",
-                                "USDC",
                                 "VND",
                                 "ZAR",
                                 "ZMW"
@@ -4139,6 +4654,7 @@
                     "asset",
                     "amount",
                     "amountNet",
+                    "subAccount",
                     "fx"
                   ],
                   "additionalProperties": false,
@@ -4162,8 +4678,10 @@
                     "currency": {
                       "type": "string",
                       "enum": [
+                        "AED",
                         "ARS",
                         "AUD",
+                        "BHD",
                         "BRL",
                         "BWP",
                         "CAD",
@@ -4193,6 +4711,9 @@
                         "PEN",
                         "PHP",
                         "PLN",
+                        "QAR",
+                        "RON",
+                        "RSD",
                         "RUB",
                         "SAR",
                         "SEK",
@@ -4201,7 +4722,6 @@
                         "TRY",
                         "TWD",
                         "USD",
-                        "USDC",
                         "VND",
                         "ZAR",
                         "ZMW"
@@ -4246,6 +4766,7 @@
                         "ffb",
                         "finanzen_zero",
                         "finvesto",
+                        "fnz_bank",
                         "flatex",
                         "fondsdepot_bank",
                         "generic_csv",
@@ -4281,6 +4802,7 @@
                         "vanguard",
                         "v_bank",
                         "volksbank",
+                        "xtb",
                         "yuh"
                       ]
                     },
@@ -4482,6 +5004,12 @@
                     "amountNet": {
                       "type": "number"
                     },
+                    "subAccount": {
+                      "type": "string",
+                      "pattern": "^\\w+::\\w+$",
+                      "description": "Identifier of a portfolio sub-account",
+                      "example": "67910d3879bf5f007acd4164::56910a3879bf5f007acd4539"
+                    },
                     "fx": {
                       "anyOf": [
                         {
@@ -4494,8 +5022,10 @@
                             "originalCurrency": {
                               "type": "string",
                               "enum": [
+                                "AED",
                                 "ARS",
                                 "AUD",
+                                "BHD",
                                 "BRL",
                                 "BWP",
                                 "CAD",
@@ -4525,6 +5055,9 @@
                                 "PEN",
                                 "PHP",
                                 "PLN",
+                                "QAR",
+                                "RON",
+                                "RSD",
                                 "RUB",
                                 "SAR",
                                 "SEK",
@@ -4533,7 +5066,6 @@
                                 "TRY",
                                 "TWD",
                                 "USD",
-                                "USDC",
                                 "VND",
                                 "ZAR",
                                 "ZMW"
@@ -4587,6 +5119,7 @@
                     "asset",
                     "amount",
                     "amountNet",
+                    "subAccount",
                     "fx"
                   ],
                   "additionalProperties": false,
@@ -4622,8 +5155,10 @@
                     "currency": {
                       "type": "string",
                       "enum": [
+                        "AED",
                         "ARS",
                         "AUD",
+                        "BHD",
                         "BRL",
                         "BWP",
                         "CAD",
@@ -4653,6 +5188,9 @@
                         "PEN",
                         "PHP",
                         "PLN",
+                        "QAR",
+                        "RON",
+                        "RSD",
                         "RUB",
                         "SAR",
                         "SEK",
@@ -4661,7 +5199,6 @@
                         "TRY",
                         "TWD",
                         "USD",
-                        "USDC",
                         "VND",
                         "ZAR",
                         "ZMW"
@@ -4706,6 +5243,7 @@
                         "ffb",
                         "finanzen_zero",
                         "finvesto",
+                        "fnz_bank",
                         "flatex",
                         "fondsdepot_bank",
                         "generic_csv",
@@ -4741,6 +5279,7 @@
                         "vanguard",
                         "v_bank",
                         "volksbank",
+                        "xtb",
                         "yuh"
                       ]
                     },
@@ -4942,6 +5481,12 @@
                     "amountNet": {
                       "type": "number"
                     },
+                    "subAccount": {
+                      "type": "string",
+                      "pattern": "^\\w+::\\w+$",
+                      "description": "Identifier of a portfolio sub-account",
+                      "example": "67910d3879bf5f007acd4164::56910a3879bf5f007acd4539"
+                    },
                     "fx": {
                       "anyOf": [
                         {
@@ -4954,8 +5499,10 @@
                             "originalCurrency": {
                               "type": "string",
                               "enum": [
+                                "AED",
                                 "ARS",
                                 "AUD",
+                                "BHD",
                                 "BRL",
                                 "BWP",
                                 "CAD",
@@ -4985,6 +5532,9 @@
                                 "PEN",
                                 "PHP",
                                 "PLN",
+                                "QAR",
+                                "RON",
+                                "RSD",
                                 "RUB",
                                 "SAR",
                                 "SEK",
@@ -4993,7 +5543,6 @@
                                 "TRY",
                                 "TWD",
                                 "USD",
-                                "USDC",
                                 "VND",
                                 "ZAR",
                                 "ZMW"
@@ -5051,6 +5600,7 @@
                     "asset",
                     "amount",
                     "amountNet",
+                    "subAccount",
                     "fx"
                   ],
                   "additionalProperties": false,
@@ -5074,8 +5624,10 @@
                     "currency": {
                       "type": "string",
                       "enum": [
+                        "AED",
                         "ARS",
                         "AUD",
+                        "BHD",
                         "BRL",
                         "BWP",
                         "CAD",
@@ -5105,6 +5657,9 @@
                         "PEN",
                         "PHP",
                         "PLN",
+                        "QAR",
+                        "RON",
+                        "RSD",
                         "RUB",
                         "SAR",
                         "SEK",
@@ -5113,7 +5668,6 @@
                         "TRY",
                         "TWD",
                         "USD",
-                        "USDC",
                         "VND",
                         "ZAR",
                         "ZMW"
@@ -5158,6 +5712,7 @@
                         "ffb",
                         "finanzen_zero",
                         "finvesto",
+                        "fnz_bank",
                         "flatex",
                         "fondsdepot_bank",
                         "generic_csv",
@@ -5193,6 +5748,7 @@
                         "vanguard",
                         "v_bank",
                         "volksbank",
+                        "xtb",
                         "yuh"
                       ]
                     },
@@ -5394,6 +5950,12 @@
                     "amountNet": {
                       "type": "number"
                     },
+                    "subAccount": {
+                      "type": "string",
+                      "pattern": "^\\w+::\\w+$",
+                      "description": "Identifier of a portfolio sub-account",
+                      "example": "67910d3879bf5f007acd4164::56910a3879bf5f007acd4539"
+                    },
                     "fx": {
                       "anyOf": [
                         {
@@ -5406,8 +5968,10 @@
                             "originalCurrency": {
                               "type": "string",
                               "enum": [
+                                "AED",
                                 "ARS",
                                 "AUD",
+                                "BHD",
                                 "BRL",
                                 "BWP",
                                 "CAD",
@@ -5437,6 +6001,9 @@
                                 "PEN",
                                 "PHP",
                                 "PLN",
+                                "QAR",
+                                "RON",
+                                "RSD",
                                 "RUB",
                                 "SAR",
                                 "SEK",
@@ -5445,7 +6012,6 @@
                                 "TRY",
                                 "TWD",
                                 "USD",
-                                "USDC",
                                 "VND",
                                 "ZAR",
                                 "ZMW"
@@ -5499,6 +6065,7 @@
                     "asset",
                     "amount",
                     "amountNet",
+                    "subAccount",
                     "fx"
                   ],
                   "additionalProperties": false,
@@ -5522,8 +6089,10 @@
                     "currency": {
                       "type": "string",
                       "enum": [
+                        "AED",
                         "ARS",
                         "AUD",
+                        "BHD",
                         "BRL",
                         "BWP",
                         "CAD",
@@ -5553,6 +6122,9 @@
                         "PEN",
                         "PHP",
                         "PLN",
+                        "QAR",
+                        "RON",
+                        "RSD",
                         "RUB",
                         "SAR",
                         "SEK",
@@ -5561,7 +6133,6 @@
                         "TRY",
                         "TWD",
                         "USD",
-                        "USDC",
                         "VND",
                         "ZAR",
                         "ZMW"
@@ -5606,6 +6177,7 @@
                         "ffb",
                         "finanzen_zero",
                         "finvesto",
+                        "fnz_bank",
                         "flatex",
                         "fondsdepot_bank",
                         "generic_csv",
@@ -5641,6 +6213,7 @@
                         "vanguard",
                         "v_bank",
                         "volksbank",
+                        "xtb",
                         "yuh"
                       ]
                     },
@@ -5842,6 +6415,12 @@
                     "amountNet": {
                       "type": "number"
                     },
+                    "subAccount": {
+                      "type": "string",
+                      "pattern": "^\\w+::\\w+$",
+                      "description": "Identifier of a portfolio sub-account",
+                      "example": "67910d3879bf5f007acd4164::56910a3879bf5f007acd4539"
+                    },
                     "fx": {
                       "anyOf": [
                         {
@@ -5854,8 +6433,10 @@
                             "originalCurrency": {
                               "type": "string",
                               "enum": [
+                                "AED",
                                 "ARS",
                                 "AUD",
+                                "BHD",
                                 "BRL",
                                 "BWP",
                                 "CAD",
@@ -5885,6 +6466,9 @@
                                 "PEN",
                                 "PHP",
                                 "PLN",
+                                "QAR",
+                                "RON",
+                                "RSD",
                                 "RUB",
                                 "SAR",
                                 "SEK",
@@ -5893,7 +6477,6 @@
                                 "TRY",
                                 "TWD",
                                 "USD",
-                                "USDC",
                                 "VND",
                                 "ZAR",
                                 "ZMW"
@@ -5947,6 +6530,7 @@
                     "asset",
                     "amount",
                     "amountNet",
+                    "subAccount",
                     "fx"
                   ],
                   "additionalProperties": false,
@@ -5970,8 +6554,10 @@
                     "currency": {
                       "type": "string",
                       "enum": [
+                        "AED",
                         "ARS",
                         "AUD",
+                        "BHD",
                         "BRL",
                         "BWP",
                         "CAD",
@@ -6001,6 +6587,9 @@
                         "PEN",
                         "PHP",
                         "PLN",
+                        "QAR",
+                        "RON",
+                        "RSD",
                         "RUB",
                         "SAR",
                         "SEK",
@@ -6009,7 +6598,6 @@
                         "TRY",
                         "TWD",
                         "USD",
-                        "USDC",
                         "VND",
                         "ZAR",
                         "ZMW"
@@ -6054,6 +6642,7 @@
                         "ffb",
                         "finanzen_zero",
                         "finvesto",
+                        "fnz_bank",
                         "flatex",
                         "fondsdepot_bank",
                         "generic_csv",
@@ -6089,6 +6678,7 @@
                         "vanguard",
                         "v_bank",
                         "volksbank",
+                        "xtb",
                         "yuh"
                       ]
                     },
@@ -6290,6 +6880,12 @@
                     "amountNet": {
                       "type": "number"
                     },
+                    "subAccount": {
+                      "type": "string",
+                      "pattern": "^\\w+::\\w+$",
+                      "description": "Identifier of a portfolio sub-account",
+                      "example": "67910d3879bf5f007acd4164::56910a3879bf5f007acd4539"
+                    },
                     "fx": {
                       "anyOf": [
                         {
@@ -6302,8 +6898,10 @@
                             "originalCurrency": {
                               "type": "string",
                               "enum": [
+                                "AED",
                                 "ARS",
                                 "AUD",
+                                "BHD",
                                 "BRL",
                                 "BWP",
                                 "CAD",
@@ -6333,6 +6931,9 @@
                                 "PEN",
                                 "PHP",
                                 "PLN",
+                                "QAR",
+                                "RON",
+                                "RSD",
                                 "RUB",
                                 "SAR",
                                 "SEK",
@@ -6341,7 +6942,6 @@
                                 "TRY",
                                 "TWD",
                                 "USD",
-                                "USDC",
                                 "VND",
                                 "ZAR",
                                 "ZMW"
@@ -6395,6 +6995,7 @@
                     "asset",
                     "amount",
                     "amountNet",
+                    "subAccount",
                     "fx"
                   ],
                   "additionalProperties": false,
@@ -6404,19 +7005,57 @@
             }
           },
           "cursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         },
         "required": [
           "activities",
           "cursor"
+        ],
+        "additionalProperties": false
+      },
+      "DeleteActivitiesBodyDto": {
+        "type": "object",
+        "properties": {
+          "activityIds": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Ids of the activities to delete."
+          }
+        },
+        "required": [
+          "activityIds"
+        ]
+      },
+      "DeleteActivitiesDto_Output": {
+        "type": "object",
+        "properties": {
+          "deletedActivities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "_id"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "deletedActivities"
         ],
         "additionalProperties": false
       },
@@ -6436,8 +7075,10 @@
                 "currency": {
                   "type": "string",
                   "enum": [
+                    "AED",
                     "ARS",
                     "AUD",
+                    "BHD",
                     "BRL",
                     "BWP",
                     "CAD",
@@ -6467,6 +7108,9 @@
                     "PEN",
                     "PHP",
                     "PLN",
+                    "QAR",
+                    "RON",
+                    "RSD",
                     "RUB",
                     "SAR",
                     "SEK",
@@ -6475,7 +7119,6 @@
                     "TRY",
                     "TWD",
                     "USD",
-                    "USDC",
                     "VND",
                     "ZAR",
                     "ZMW"
@@ -6487,7 +7130,16 @@
                 "createdAt": {
                   "type": "string",
                   "format": "date-time",
-                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "calculationMethod": {
+                  "type": "string",
+                  "enum": [
+                    "fifo",
+                    "lifo",
+                    "moving_average"
+                  ],
+                  "description": "Method used to calculate the cost basis and realized gains of sell activities in the portfolio.\n\nThe calculation method changes the values returned by the API for this portfolio, such as the realized gains, unrealized gains and performance metrics returned by `POST /performance`, as well as the figures shown to the user in Parqet. See [Choosing a calculation method](https://faq.parqet.com/de/articles/714177-berechnungsmethode-wahlen-fifo-oder-durchschnittswertverfahren) for how the methods differ."
                 },
                 "distinctBrokers": {
                   "type": "array",
@@ -6555,6 +7207,7 @@
                 "currency",
                 "name",
                 "createdAt",
+                "calculationMethod",
                 "distinctBrokers",
                 "subAccounts"
               ],
@@ -6574,6 +7227,15 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 80
+          },
+          "calculationMethod": {
+            "description": "Method used to calculate the cost basis and realized gains of sell activities in the portfolio.\n\nThe calculation method changes the values returned by the API for this portfolio, such as the realized gains, unrealized gains and performance metrics returned by `POST /performance`, as well as the figures shown to the user in Parqet. See [Choosing a calculation method](https://faq.parqet.com/de/articles/714177-berechnungsmethode-wahlen-fifo-oder-durchschnittswertverfahren) for how the methods differ.\n\nIf no value is provided, Parqet selects the default calculation method based on the user's locale.",
+            "type": "string",
+            "enum": [
+              "fifo",
+              "lifo",
+              "moving_average"
+            ]
           }
         },
         "required": [
@@ -6594,6 +7256,63 @@
         ],
         "additionalProperties": false
       },
+      "SubAccountsCreationBodyDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "minItems": 1,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "name"
+              ]
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "SubAccountsCreationResponseDto_Output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^\\w+::\\w+$",
+                  "description": "Identifier of a portfolio sub-account",
+                  "example": "67910d3879bf5f007acd4164::56910a3879bf5f007acd4539"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
       "CustomHoldingCreationBodyDto": {
         "type": "object",
         "properties": {
@@ -6606,8 +7325,6 @@
             "type": "string",
             "enum": [
               "private_equity",
-              "p2p",
-              "insurance",
               "material_asset",
               "other"
             ]
@@ -6635,8 +7352,10 @@
                 "currency": {
                   "type": "string",
                   "enum": [
+                    "AED",
                     "ARS",
                     "AUD",
+                    "BHD",
                     "BRL",
                     "BWP",
                     "CAD",
@@ -6666,6 +7385,9 @@
                     "PEN",
                     "PHP",
                     "PLN",
+                    "QAR",
+                    "RON",
+                    "RSD",
                     "RUB",
                     "SAR",
                     "SEK",
@@ -6674,7 +7396,6 @@
                     "TRY",
                     "TWD",
                     "USD",
-                    "USDC",
                     "VND",
                     "ZAR",
                     "ZMW"
@@ -6775,8 +7496,10 @@
                 "currency": {
                   "type": "string",
                   "enum": [
+                    "AED",
                     "ARS",
                     "AUD",
+                    "BHD",
                     "BRL",
                     "BWP",
                     "CAD",
@@ -6806,6 +7529,9 @@
                     "PEN",
                     "PHP",
                     "PLN",
+                    "QAR",
+                    "RON",
+                    "RSD",
                     "RUB",
                     "SAR",
                     "SEK",
@@ -6814,7 +7540,6 @@
                     "TRY",
                     "TWD",
                     "USD",
-                    "USDC",
                     "VND",
                     "ZAR",
                     "ZMW"
@@ -6936,8 +7661,10 @@
             "default": "EUR",
             "type": "string",
             "enum": [
+              "AED",
               "ARS",
               "AUD",
+              "BHD",
               "BRL",
               "BWP",
               "CAD",
@@ -6967,6 +7694,9 @@
               "PEN",
               "PHP",
               "PLN",
+              "QAR",
+              "RON",
+              "RSD",
               "RUB",
               "SAR",
               "SEK",
@@ -6975,7 +7705,6 @@
               "TRY",
               "TWD",
               "USD",
-              "USDC",
               "VND",
               "ZAR",
               "ZMW"
@@ -7066,6 +7795,92 @@
           "identifier"
         ]
       },
+      "HoldingUpdateBodyDto": {
+        "type": "object",
+        "properties": {
+          "externalId": {
+            "type": "string",
+            "maxLength": 255,
+            "pattern": "^[A-Za-z0-9\\-_]+$"
+          },
+          "tagIds": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^tag_[0-9a-f]{12}7[0-9a-f]{3}[89ab][0-9a-f]{15}$"
+            },
+            "uniqueItems": true
+          }
+        },
+        "anyOf": [
+          {
+            "required": [
+              "externalId"
+            ]
+          },
+          {
+            "required": [
+              "tagIds"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "HoldingUpdateResponseDto_Output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Id of the parqet holding",
+            "example": "68dbc0b6cf3c111e1be1d411"
+          },
+          "externalId": {
+            "type": "string",
+            "maxLength": 255,
+            "pattern": "^[A-Za-z0-9\\-_]+$"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "color": {
+                  "type": "string",
+                  "enum": [
+                    "red",
+                    "orange",
+                    "yellow",
+                    "light_green",
+                    "dark_green",
+                    "light_blue",
+                    "dark_blue",
+                    "pink",
+                    "gray"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "color"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Accessible tags assigned to the holding. Empty if no accessible tags are assigned."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
       "HoldingsRetrieveResponseDto_Output": {
         "type": "object",
         "properties": {
@@ -7093,13 +7908,9 @@
                   ]
                 },
                 "nickname": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
+                  "type": [
+                    "string",
+                    "null"
                   ]
                 },
                 "asset": {
@@ -7278,8 +8089,10 @@
                 "currency": {
                   "type": "string",
                   "enum": [
+                    "AED",
                     "ARS",
                     "AUD",
+                    "BHD",
                     "BRL",
                     "BWP",
                     "CAD",
@@ -7309,6 +8122,9 @@
                     "PEN",
                     "PHP",
                     "PLN",
+                    "QAR",
+                    "RON",
+                    "RSD",
                     "RUB",
                     "SAR",
                     "SEK",
@@ -7317,11 +8133,45 @@
                     "TRY",
                     "TWD",
                     "USD",
-                    "USDC",
                     "VND",
                     "ZAR",
                     "ZMW"
                   ]
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "color": {
+                        "type": "string",
+                        "enum": [
+                          "red",
+                          "orange",
+                          "yellow",
+                          "light_green",
+                          "dark_green",
+                          "light_blue",
+                          "dark_blue",
+                          "pink",
+                          "gray"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "color"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Accessible tags assigned to the holding. Empty if no accessible tags are assigned."
                 }
               },
               "required": [
@@ -7331,7 +8181,8 @@
                 "nickname",
                 "asset",
                 "subAccount",
-                "currency"
+                "currency",
+                "tags"
               ],
               "additionalProperties": false
             }
@@ -7422,8 +8273,10 @@
             "default": "EUR",
             "type": "string",
             "enum": [
+              "AED",
               "ARS",
               "AUD",
+              "BHD",
               "BRL",
               "BWP",
               "CAD",
@@ -7453,6 +8306,9 @@
               "PEN",
               "PHP",
               "PLN",
+              "QAR",
+              "RON",
+              "RSD",
               "RUB",
               "SAR",
               "SEK",
@@ -7461,7 +8317,6 @@
               "TRY",
               "TWD",
               "USD",
-              "USDC",
               "VND",
               "ZAR",
               "ZMW"
@@ -7757,13 +8612,9 @@
                   ]
                 },
                 "nickname": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
+                  "type": [
+                    "string",
+                    "null"
                   ]
                 },
                 "asset": {
@@ -7942,8 +8793,10 @@
                 "currency": {
                   "type": "string",
                   "enum": [
+                    "AED",
                     "ARS",
                     "AUD",
+                    "BHD",
                     "BRL",
                     "BWP",
                     "CAD",
@@ -7973,6 +8826,9 @@
                     "PEN",
                     "PHP",
                     "PLN",
+                    "QAR",
+                    "RON",
+                    "RSD",
                     "RUB",
                     "SAR",
                     "SEK",
@@ -7981,11 +8837,14 @@
                     "TRY",
                     "TWD",
                     "USD",
-                    "USDC",
                     "VND",
                     "ZAR",
                     "ZMW"
                   ]
+                },
+                "isLocked": {
+                  "type": "boolean",
+                  "description": "Is true when the holding exceeds the limit of non-security holdings (e.g. cash or crypto) included in the user's Parqet Portfolio Tracker subscription.\nThe numbers in `position` and `performance` of a locked holding are placeholders (`1` or `-1`), not real values. Do not use them in calculations.\nThe portfolio-level `performance`, `netAllocations` and `charts` are calculated from the real values, so they differ from the sum of the holdings when a holding is locked."
                 },
                 "startQuote": {
                   "type": "object",
@@ -7999,7 +8858,7 @@
                     "datetime": {
                       "type": "string",
                       "format": "date-time",
-                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
                     "price": {
                       "type": "number"
@@ -8049,7 +8908,7 @@
                     "datetime": {
                       "type": "string",
                       "format": "date-time",
-                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
                     "price": {
                       "type": "number"
@@ -8351,11 +9210,11 @@
                     },
                     "currentPrice": {
                       "type": "number",
-                      "description": "The price of a single share right now."
+                      "description": "The price of a single share at the end of the requested interval."
                     },
                     "currentValue": {
                       "type": "number",
-                      "description": "The total amount that the shares are worth right now."
+                      "description": "The total value of the holding at the end of the requested interval."
                     },
                     "isSold": {
                       "type": "boolean",
@@ -8381,6 +9240,7 @@
                 "asset",
                 "subAccount",
                 "currency",
+                "isLocked",
                 "startQuote",
                 "quote",
                 "earliestActivityDate",
@@ -8514,7 +9374,7 @@
                 "date": {
                   "type": "string",
                   "format": "date-time",
-                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                 },
                 "values": {
                   "type": "object",
