@@ -164,13 +164,20 @@ To total several Parqet accounts, see [Multiple Parqet accounts](#multiple-parqe
 
 ### Sensors without excluded holdings
 
-Some holdings can distort your figures, for example a transferred position whose purchase price Parqet doesn't know. Pick them under **Holdings to exclude** in the options, and each portfolio you picked one from gets four more sensors: total value, unrealized gain, realized gain and dividends, each "(without excluded holdings)".
+Some holdings can distort your figures, for example a transferred position whose purchase price Parqet doesn't know. Pick them under **Holdings to exclude** in the options, and each portfolio you picked one from gets eight more sensors, each "(without excluded holdings)":
+
+- Total value, fees and taxes
+- Unrealized gain, realized gain and dividends, all gross like the sensors they are based on
+- Unrealized gain net and realized gain net, which are disabled by default
+
+Good to know:
 
 - Nothing changes for the other sensors, the account total, Parqet Combined or the cards. They still include every holding.
 - Cash accounts are always left out, because Parqet books gains and dividends on the security and again on the cash account. The total value is therefore lower than in Parqet, even apart from the holdings you exclude.
-- Holdings that are locked in your Parqet plan are left out too, because Parqet sends no real numbers for them.
+- Fees and taxes start from the portfolio total and only leave out the holdings you excluded, so costs booked directly on the cash account, such as account fees, stay in.
+- Holdings that are locked in your Parqet plan are left out too, because Parqet sends no real numbers for them. If you exclude a locked holding, fees and taxes show as unknown, because its share of the total isn't known.
 - Holdings you buy later are included until you exclude them.
-- If you clear the selection, the four sensors are removed.
+- If you clear the selection, these sensors are removed.
 
 ### Currencies
 
@@ -206,6 +213,36 @@ The `drawdown` sensor includes:
 | `perf_history_latest` | Performance in the interval, including realized gains and dividends (%) |
 | `perf_history_unrealized_latest` | Unrealized performance in the interval (%) |
 | `chart_points_count` | Number of data points used |
+
+## Actions
+
+Two actions return data for your own scripts, automations and template sensors. Nothing runs until you call them. If a user starts the script, they need to be an administrator.
+
+| Action | Returns | Parqet requests |
+|--------|---------|-----------------|
+| `parqet.get_holdings` | Every holding of a portfolio with position and performance, plus `currency` and `interval` | None, it uses the last update |
+| `parqet.get_activities` | All activities of a portfolio, or only the types in `activity_type` | One per 500 activities |
+
+For example, a template sensor with the largest position. Pick the portfolio under **Developer tools** > **Actions** and switch to YAML to see its `device_id`:
+
+```yaml
+template:
+  - triggers:
+      - trigger: state
+        entity_id: sensor.my_portfolio_total_value
+        not_to: ["unavailable", "unknown"]
+    actions:
+      - action: parqet.get_holdings
+        data:
+          device_id: YOUR_DEVICE_ID
+        response_variable: result
+    sensor:
+      - name: Largest position
+        unit_of_measurement: EUR  # your portfolio's currency
+        state: "{{ result.holdings | map(attribute='position.currentValue') | max }}"
+```
+
+Keep long lists out of attributes, because Home Assistant doesn't store attributes above 16 KB in its history. Run `parqet.get_activities` only as often as you need, for example once a day: Parqet limits the number of requests, and the regular updates count too.
 
 ## Lovelace Card
 
@@ -505,7 +542,7 @@ custom_components/parqet/
 ├── snapshot.py          # Daily snapshot store
 ├── snapshot_ws.py       # WebSocket commands for snapshots
 ├── websocket_api.py     # WebSocket commands for the Lovelace cards
-├── services.py          # Dump diagnostics action
+├── services.py          # Actions: get holdings, get activities, dump diagnostics
 ├── diagnostics.py       # Debug data export with token redaction
 ├── translations/        # English and German
 └── frontend/

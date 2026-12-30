@@ -421,7 +421,7 @@ AGGREGATE_SENSORS = [
     if not description.is_percentage
 ]
 
-# The same figures without the holdings picked in the options. Only gross amounts:
+# The same figures without the holdings picked in the options. Only amounts:
 # returns cannot be added up from single holdings. The cards recognise a sensor
 # by the end of its unique ID, so the suffix must stay behind the original key.
 EXCLUSION_SENSORS = [
@@ -430,9 +430,18 @@ EXCLUSION_SENSORS = [
         key=f"{description.key}_without_excluded",
         translation_key=f"{description.key}_without_excluded",
     )
-    for description in CORE_SENSORS
+    for description in ALL_SENSORS
     if description.key
-    in {"total_value", "unrealized_gain", "realized_gain", "dividends"}
+    in {
+        "total_value",
+        "unrealized_gain",
+        "unrealized_gain_net",
+        "realized_gain",
+        "realized_gain_net",
+        "dividends",
+        "fees",
+        "taxes",
+    }
 ]
 
 AGGREGATE_DEVICE_ID = COMBINED_UNIQUE_ID
@@ -468,7 +477,7 @@ def _aggregate_value(
 def _value_without_excluded(
     data: dict[str, Any], excluded: set[str], value_path: str
 ) -> float | None:
-    """Add up one figure over the holdings that are not excluded.
+    """Return one figure without the excluded holdings.
 
     Parqet books gains and dividends on the security and again on the cash
     account they are paid into, so cash accounts would count them twice. Locked
@@ -477,18 +486,35 @@ def _value_without_excluded(
     holdings = data.get("holdings")
     if not isinstance(holdings, list):
         return None
-    included = [
-        holding.get("performance")
+    usable = [
+        holding
         for holding in holdings
-        if holding.get("id") not in excluded
-        and (holding.get("asset") or {}).get("type") != "cash"
+        if (holding.get("asset") or {}).get("type") != "cash"
         and not holding.get("isLocked")
     ]
-    if not all(included):
-        return None
-    # Parqet sends null for the dividends of a holding that never paid any.
     path = value_path.removeprefix("performance.")
-    return sum(_resolve_path(performance, path) or 0 for performance in included)
+    if path == "unrealizedGains.inInterval.gainNet":
+        # Parqet leaves a meaningless net amount behind on sold holdings, which
+        # its own portfolio total does not contain.
+        usable = _active_holdings({"holdings": usable})
+
+    def add_up(selected: list[dict[str, Any]]) -> float | None:
+        performances = [holding.get("performance") for holding in selected]
+        if not all(performances):
+            return None
+        # Parqet sends null for the dividends of a holding that never paid any.
+        return sum(_resolve_path(perf, path) or 0 for perf in performances)
+
+    if path.startswith(("fees.", "taxes.")):
+        # Some costs are only booked on the cash account, such as account fees.
+        # Adding up the securities would lose them, so start from the total. That
+        # holds the real costs of locked holdings, which are unknown here.
+        if any(h.get("isLocked") and h.get("id") in excluded for h in holdings):
+            return None
+        total = _resolve_path(data, value_path)
+        left_out = add_up([h for h in usable if h.get("id") in excluded])
+        return None if total is None or left_out is None else total - left_out
+    return add_up([h for h in usable if h.get("id") not in excluded])
 
 
 def _remove_exclusion_sensors(hass: HomeAssistant, portfolio_id: str) -> None:
@@ -961,7 +987,7 @@ class ParqetExclusionSensor(ParqetSensor):
 
     @property
     def native_value(self) -> float | None:
-        """Return the sum over the remaining holdings."""
+        """Return the figure for the remaining holdings."""
         if self.coordinator.data is None:
             return None
         return _value_without_excluded(

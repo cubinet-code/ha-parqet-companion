@@ -67,7 +67,7 @@
           "excluded_holdings": "Positionen ausschließen"
         },
         "data_description": {
-          "excluded_holdings": "Fügt je betroffenem Portfolio vier Sensoren hinzu, die diese Positionen und alle Cash-Konten weglassen. Die übrigen Sensoren bleiben unverändert."
+          "excluded_holdings": "Fügt jedem betroffenen Portfolio Sensoren hinzu, die diese Positionen und alle Cash-Konten weglassen. Die übrigen Sensoren bleiben unverändert."
         }
       },
       "combined": {
@@ -120,7 +120,11 @@
       "total_value_without_excluded": { "name": "Gesamtwert (ohne ausgeschlossene Positionen)" },
       "unrealized_gain_without_excluded": { "name": "Unrealisierter Gewinn (ohne ausgeschlossene Positionen)" },
       "realized_gain_without_excluded": { "name": "Realisierter Gewinn (ohne ausgeschlossene Positionen)" },
-      "dividends_without_excluded": { "name": "Dividenden (ohne ausgeschlossene Positionen)" }
+      "dividends_without_excluded": { "name": "Dividenden (ohne ausgeschlossene Positionen)" },
+      "unrealized_gain_net_without_excluded": { "name": "Unrealisierter Gewinn netto (ohne ausgeschlossene Positionen)" },
+      "realized_gain_net_without_excluded": { "name": "Realisierter Gewinn netto (ohne ausgeschlossene Positionen)" },
+      "fees_without_excluded": { "name": "Gebühren (ohne ausgeschlossene Positionen)" },
+      "taxes_without_excluded": { "name": "Steuern (ohne ausgeschlossene Positionen)" }
     }
   },
   "selector": {
@@ -129,12 +133,63 @@
         "account": "Weiteres Parqet-Konto hinzufügen",
         "combined": "Combined-Eintrag aus vorhandenen Konten erstellen"
       }
+    },
+    "activity_type": {
+      "options": {
+        "buy": "Kauf",
+        "sell": "Verkauf",
+        "dividend": "Dividende",
+        "interest": "Zinsen",
+        "transfer_in": "Einbuchung",
+        "transfer_out": "Ausbuchung",
+        "fees_taxes": "Gebühren und Steuern",
+        "deposit": "Einzahlung",
+        "withdrawal": "Auszahlung"
+      }
     }
   },
   "services": {
     "dump_diagnostics": {
       "name": "Diagnose erstellen",
       "description": "Schreibt eine Parqet-Diagnose (Frontend-Registrierung, Lovelace-Ressourcen, Coordinator-Status) als persistente Benachrichtigung. Hilfreich beim Debuggen von Karten-Ladeproblemen."
+    },
+    "get_holdings": {
+      "name": "Positionen abrufen",
+      "description": "Gibt alle Positionen eines Portfolios mit Bestand und Performance zurück, Stand der letzten Aktualisierung. Sendet keine Anfrage an Parqet.",
+      "fields": {
+        "device_id": {
+          "name": "Portfolio",
+          "description": "Das Gerät des Portfolios."
+        }
+      }
+    },
+    "get_activities": {
+      "name": "Aktivitäten abrufen",
+      "description": "Gibt alle Aktivitäten eines Portfolios zurück. Sendet je 500 Aktivitäten eine Anfrage an Parqet, also nicht öfter als nötig ausführen.",
+      "fields": {
+        "device_id": {
+          "name": "Portfolio",
+          "description": "Das Gerät des Portfolios."
+        },
+        "activity_type": {
+          "name": "Aktivitätstypen",
+          "description": "Nur diese Typen zurückgeben. Leer lassen für alle."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "no_portfolio_device": {
+      "message": "Wähle das Gerät eines einzelnen Portfolios, dessen Parqet-Eintrag geladen ist."
+    },
+    "holdings_unavailable": {
+      "message": "Die letzte Parqet-Aktualisierung ist fehlgeschlagen, daher gibt es keine aktuellen Positionen."
+    },
+    "rate_limited": {
+      "message": "Das Anfragelimit von Parqet ist erreicht. Versuche es in {seconds} Sekunden erneut."
+    },
+    "activities_failed": {
+      "message": "Die Aktivitäten konnten nicht von Parqet abgerufen werden."
     }
   }
 }
