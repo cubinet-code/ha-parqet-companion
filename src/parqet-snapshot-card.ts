@@ -6,6 +6,7 @@ import type {
   Hass,
   DiscoveredPortfolio,
 } from './types';
+import { narrowTableStyles } from './narrow-table';
 import { fmtCurrency, fmtPct, resolveCurrencySymbol, valueClass } from './utils';
 import { accountTotalEntryId, discoverPortfoliosForCard } from './discovery';
 import { languageFromHass, localeForHass, t } from './localize';
@@ -302,7 +303,7 @@ export class ParqetSnapshotCard extends LitElement {
     `;
   }
 
-  static styles = css`
+  static styles = [css`
     :host { display: block; }
     ha-card { overflow: hidden; }
     .header { padding: 16px 16px 8px; }
@@ -317,7 +318,7 @@ export class ParqetSnapshotCard extends LitElement {
     th { text-align: left; padding: 6px 8px; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--secondary-text-color); border-bottom: 1px solid var(--divider-color, #e0e0e0); }
     th.num { text-align: right; }
     td { padding: 8px; border-bottom: 1px solid var(--divider-color, #e0e0e0); }
-    td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .sortable { cursor: pointer; }
     .sortable:hover { color: var(--primary-color); }
     .holding-row:hover { background: var(--secondary-background-color, #f5f5f5); }
@@ -327,7 +328,7 @@ export class ParqetSnapshotCard extends LitElement {
     .negative { color: var(--error-color, #f44336); }
     .error { margin: 8px 16px; padding: 8px 12px; background: rgba(244, 67, 54, 0.1); color: var(--error-color, #f44336); border-radius: 6px; font-size: 0.82rem; }
     .info { padding: 24px 16px; text-align: center; color: var(--secondary-text-color); font-size: 0.875rem; }
-  `;
+  `, narrowTableStyles];
 }
 
 registerElement('parqet-snapshot-card', ParqetSnapshotCard);

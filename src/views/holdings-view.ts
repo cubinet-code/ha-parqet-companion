@@ -3,6 +3,7 @@ import { LitElement, html, css } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import type { Hass, ParqetCardConfig, DiscoveredPortfolio, Holding } from '../types';
 import type { IntervalValue } from '../const';
+import { narrowTableStyles } from '../narrow-table';
 import { fmtCurrency, fmtPct, valueClass, resolveCurrencySymbol } from '../utils';
 import { t } from '../localize';
 import '../components/interval-selector';
@@ -159,14 +160,14 @@ export class ParqetHoldingsView extends LitElement {
     `;
   }
 
-  static styles = css`
+  static styles = [css`
     :host { display: block; overflow: hidden; }
     .table-wrap { overflow-x: auto; padding: 0 8px 16px; }
     table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
     th { text-align: left; padding: 6px 8px; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--secondary-text-color); border-bottom: 1px solid var(--divider-color, #e0e0e0); }
     th.num { text-align: right; }
     td { padding: 8px; border-bottom: 1px solid var(--divider-color, #e0e0e0); }
-    td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .sortable { cursor: pointer; }
     .sortable:hover { color: var(--primary-color); }
     .holding-row { cursor: pointer; }
@@ -179,7 +180,7 @@ export class ParqetHoldingsView extends LitElement {
     .negative { color: var(--error-color, #f44336); }
     .error { margin: 8px 16px; padding: 8px 12px; background: rgba(244, 67, 54, 0.1); color: var(--error-color, #f44336); border-radius: 6px; font-size: 0.82rem; }
     .empty { padding: 24px; text-align: center; color: var(--secondary-text-color); font-size: 0.875rem; }
-  `;
+  `, narrowTableStyles];
 }
 
 registerElement('parqet-holdings-view', ParqetHoldingsView);
