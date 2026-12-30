@@ -16,7 +16,7 @@ A Home Assistant integration for [Parqet](https://www.parqet.com) — the portfo
 - **OAuth2 + PKCE authentication** — secure, one-click setup via Parqet Connect
 - **22 sensors per portfolio** — total value, XIRR, TTWROR, unrealized/realized gains, dividends, fees, taxes, allocations, and more
 - **Combined Parqet sensors** — additive totals across explicitly selected same-currency Parqet accounts/portfolios
-- **Multi-portfolio support** — track multiple portfolios from a single Parqet account
+- **Multi-portfolio support** — track multiple portfolios from a single Parqet account, with total sensors across all of them
 - **Multi-account support** — add additional Parqet accounts as separate integration entries
 - **Lovelace companion card** with three views:
   - **Performance** — KPI grid, interval selector (1D to Max), stacked breakdown chart
@@ -150,6 +150,20 @@ Each portfolio creates **22 sensors** and **1 calendar entity**. Core sensors ar
 | Positive allocation | Total long positions | Currency |
 | Negative allocation | Total short/debt positions | Currency |
 
+### Account Total Sensors
+
+If you track two or more portfolios of one Parqet account, the integration also creates a **Parqet Account** device that totals them. It has the same sensors as a portfolio except the percentages, because XIRR, TTWROR and returns cannot be added up. For a small dashboard tile with everything you own, use `sensor.parqet_account_total_value`.
+
+- Portfolios that share a currency are added up from data that is already there, without extra Parqet requests.
+- If the currencies differ, Parqet converts the total into the currency most of your portfolios use (EUR if it's a tie). This takes one extra request per update.
+- If one portfolio can't be updated, the total becomes unavailable instead of showing a sum that is too low.
+
+To total several Parqet accounts, see [Multiple Parqet accounts](#multiple-parqet-accounts).
+
+### Currencies
+
+Every portfolio is reported in its own Parqet currency. Up to v0.5.0-beta.5, amounts were always in EUR, even for portfolios labelled with another currency. If you have such a portfolio, its sensor history jumps once when you update, and the Daily Snapshot card starts over with the next snapshot.
+
 ### Calendar Entity
 
 Each portfolio creates a calendar entity (`calendar.<portfolio>_activities`) that exposes transactions as calendar events. View them in HA's built-in Calendar view or use them in automations.
@@ -184,7 +198,7 @@ The integration bundles a Lovelace companion card that is automatically register
 type: custom:parqet-companion-card
 default_view: performance
 default_interval: 1y
-currency_symbol: "€"
+currency_symbol: "US$"  # optional, defaults to the portfolio currency
 # Performance
 show_interval_selector: true
 show_performance_chart: true
@@ -205,7 +219,7 @@ compact: false
 | `device_id` | string | — | Lock card to a specific portfolio device (leave empty for auto-detect) |
 | `default_view` | string | `performance` | Initial tab: `performance`, `holdings`, or `activities` |
 | `default_interval` | string | `1y` | Default performance interval |
-| `currency_symbol` | string | `€` | Currency symbol for formatting |
+| `currency_symbol` | string | portfolio currency | Overrides the symbol shown next to amounts. `€` is treated as not set, because older versions saved it in every card. |
 | `holdings_limit` | number | `50` | Maximum holdings shown in table |
 | `activities_limit` | number | `25` | Activities loaded per page |
 | `default_activity_type` | string | — | Pre-filter activities by type (e.g. `dividend`, `buy`) |
@@ -267,7 +281,7 @@ Daily P&L is shown starting the day after the first snapshot is taken.
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `device_id` | string | — | Lock card to a specific portfolio device |
-| `currency_symbol` | string | `€` | Currency symbol for formatting |
+| `currency_symbol` | string | portfolio currency | Overrides the symbol shown next to amounts. `€` is treated as not set, because older versions saved it in every card. |
 | `holdings_limit` | number | `50` | Maximum holdings shown in table |
 | `show_logo` | boolean | `true` | Show holding logos |
 | `compact` | boolean | `false` | Compact layout |
@@ -310,6 +324,8 @@ To aggregate multiple portfolios within the same account, pass `portfolio_ids`:
   "interval": "ytd"
 }
 ```
+
+The response includes the `currency` of all amounts. Portfolios with different currencies are converted by Parqet into the one most of them use.
 
 ### `parqet/get_holdings`
 
@@ -461,7 +477,7 @@ custom_components/parqet/
 ├── portfolio_sync.py    # Removes portfolios deleted on Parqet
 ├── coordinator.py       # DataUpdateCoordinator (polls every 15 min)
 ├── entity.py            # Shared base entity class
-├── sensor.py            # 22 sensors per portfolio, plus Combined sensors
+├── sensor.py            # 22 sensors per portfolio, plus account total and Combined sensors
 ├── calendar.py          # Calendar entity (activities as events)
 ├── snapshot.py          # Daily snapshot store
 ├── snapshot_ws.py       # WebSocket commands for snapshots

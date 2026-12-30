@@ -14,6 +14,7 @@ from .websocket_api import (
     CombinedUnavailableError,
     _combined_source_runtimes,
     _resolve_runtime,
+    _runtimes_currency,
     pick_by_portfolio,
 )
 
@@ -80,7 +81,8 @@ def combined_snapshot_data(
 ) -> dict[str, Any]:
     """Return current holdings for the explicitly selected Combined sources."""
     holdings: list[dict[str, Any]] = []
-    for runtime in _combined_source_runtimes(hass, combined_entry_id):
+    runtimes = _combined_source_runtimes(hass, combined_entry_id)
+    for runtime in runtimes:
         for coordinator in runtime.coordinators.values():
             if coordinator.data is None or not getattr(
                 coordinator, "last_update_success", True
@@ -105,6 +107,7 @@ def combined_snapshot_data(
         "total_snapshot_value": None,
         "total_daily_pl": None,
         "total_daily_pl_pct": None,
+        "currency": _runtimes_currency(runtimes),
     }
 
 

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+from collections import Counter
+from collections.abc import Iterable
 from datetime import timedelta
 from typing import Any
 
@@ -18,9 +20,18 @@ from .api import (
     ParqetAuthError,
     ParqetConnectionError,
 )
-from .const import DEFAULT_INTERVAL, DEFAULT_SCAN_INTERVAL
+from .const import DEFAULT_CURRENCY, DEFAULT_INTERVAL, DEFAULT_SCAN_INTERVAL
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def common_currency(currencies: Iterable[str]) -> str:
+    """Return the currency to report several portfolios in.
+
+    The most used one wins, and EUR wins a tie.
+    """
+    counts = Counter(currencies)
+    return max(counts, key=lambda c: (counts[c], c == DEFAULT_CURRENCY, c))
 
 
 class ParqetDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -35,8 +46,13 @@ class ParqetDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         interval: str = DEFAULT_INTERVAL,
         scan_interval_min: int | None = None,
         config_entry: ConfigEntry | None = None,
+        currency: str = DEFAULT_CURRENCY,
+        portfolio_ids: list[str] | None = None,
     ) -> None:
-        """Initialize the coordinator."""
+        """Initialize the coordinator.
+
+        `portfolio_ids` makes Parqet add up several portfolios in one request.
+        """
         update_interval = (
             timedelta(minutes=scan_interval_min)
             if scan_interval_min
@@ -52,13 +68,15 @@ class ParqetDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self.api = api
         self.portfolio_id = portfolio_id
+        self.portfolio_ids = portfolio_ids or [portfolio_id]
         self.interval = interval
+        self.currency = currency
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch performance data from Parqet API."""
         try:
             return await self.api.async_get_performance(
-                [self.portfolio_id], self.interval
+                self.portfolio_ids, self.interval, self.currency
             )
         except ParqetAuthError as err:
             raise ConfigEntryAuthFailed(
@@ -95,5 +113,5 @@ class ParqetDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except ParqetApiError as err:
             _LOGGER.debug("Could not check for deleted portfolios: %s", err)
             return
-        if self.portfolio_id not in {p.get("id") for p in live}:
+        if not {p.get("id") for p in live}.issuperset(self.portfolio_ids):
             self.hass.config_entries.async_schedule_reload(entry.entry_id)

@@ -2,7 +2,7 @@ import { registerElement } from '../diagnostics-frontend';
 import { LitElement, html, css } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import type { Hass, ParqetCardConfig, DiscoveredPortfolio, Activity, ActivityType, Holding } from '../types';
-import { fmtCurrency, fmtDate, getPortfolioRoutes, isRateLimitError } from '../utils';
+import { fmtCurrency, fmtDate, getPortfolioRoutes, isRateLimitError, resolveCurrencySymbol } from '../utils';
 import { localeForHass, t as translate } from '../localize';
 import type { TranslationKey } from '../localize';
 import '../components/loading-spinner';
@@ -160,8 +160,8 @@ export class ParqetActivitiesView extends LitElement {
     }
   }
 
-  private _sym(): string {
-    return this.config?.currency_symbol ?? '€';
+  private _sym(a: Activity): string {
+    return resolveCurrencySymbol(this.config?.currency_symbol, a.currency);
   }
 
   private _onFilterChange(type: string) {
@@ -230,10 +230,10 @@ export class ParqetActivitiesView extends LitElement {
           </div>
         </div>
         <div class="activity-right">
-          <span class="amount">${fmtCurrency(a.amount, this._sym())}</span>
-          ${a.shares ? html`<span class="shares">${a.shares} @ ${fmtCurrency(a.price, this._sym())}</span>` : ''}
-          ${a.tax ? html`<span class="tax-fee">${translate('activities.tax', this.hass)}: ${fmtCurrency(a.tax, this._sym())}</span>` : ''}
-          ${a.fee ? html`<span class="tax-fee">${translate('activities.fee', this.hass)}: ${fmtCurrency(a.fee, this._sym())}</span>` : ''}
+          <span class="amount">${fmtCurrency(a.amount, this._sym(a))}</span>
+          ${a.shares ? html`<span class="shares">${a.shares} @ ${fmtCurrency(a.price, this._sym(a))}</span>` : ''}
+          ${a.tax ? html`<span class="tax-fee">${translate('activities.tax', this.hass)}: ${fmtCurrency(a.tax, this._sym(a))}</span>` : ''}
+          ${a.fee ? html`<span class="tax-fee">${translate('activities.fee', this.hass)}: ${fmtCurrency(a.fee, this._sym(a))}</span>` : ''}
         </div>
       </div>
     `;

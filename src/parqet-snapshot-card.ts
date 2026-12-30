@@ -6,7 +6,7 @@ import type {
   Hass,
   DiscoveredPortfolio,
 } from './types';
-import { fmtCurrency, fmtPct, valueClass } from './utils';
+import { fmtCurrency, fmtPct, resolveCurrencySymbol, valueClass } from './utils';
 import { discoverPortfoliosForCard } from './discovery';
 import { languageFromHass, localeForHass, t } from './localize';
 import './components/loading-spinner';
@@ -49,6 +49,7 @@ interface SnapshotData {
   total_snapshot_value: number | null;
   total_daily_pl: number | null;
   total_daily_pl_pct: number | null;
+  currency?: string;
 }
 
 // ─── Card config ────────────────────────────────────────────────────────────
@@ -175,7 +176,7 @@ export class ParqetSnapshotCard extends LitElement {
   }
 
   private _sym(): string {
-    return this._config?.currency_symbol ?? '€';
+    return resolveCurrencySymbol(this._config?.currency_symbol, this._data?.currency);
   }
 
   private _fmtSnapshot(iso: string): string {

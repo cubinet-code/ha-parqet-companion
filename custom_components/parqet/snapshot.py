@@ -12,7 +12,7 @@ from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import SNAPSHOT_RETENTION_DAYS
+from .const import DEFAULT_CURRENCY, SNAPSHOT_RETENTION_DAYS
 from .coordinator import ParqetDataUpdateCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -103,6 +103,7 @@ class SnapshotManager:
             data = await self._coordinator.api.async_get_performance(
                 [self._coordinator.portfolio_id],
                 "1d",
+                self._coordinator.currency,
             )
         except Exception:
             _LOGGER.exception("Failed to fetch data for snapshot")
@@ -133,6 +134,7 @@ class SnapshotManager:
             "taken_at": datetime.now(tz=UTC).isoformat(),
             "holdings": holdings_snapshot,
             "total_value": total_value,
+            "currency": self._coordinator.currency,
         }
 
         self._data["snapshots"][today_str] = snapshot
@@ -163,7 +165,15 @@ class SnapshotManager:
 
         today = dt_util.now().date().isoformat()
         prev_dates = sorted(
-            (k for k in self._data["snapshots"] if k < today),
+            (
+                day
+                for day, snapshot in self._data["snapshots"].items()
+                # Comparing across currencies would show a made-up gain or loss.
+                # Snapshots without a currency predate it and are in EUR.
+                if day < today
+                and snapshot.get("currency", DEFAULT_CURRENCY)
+                == self._coordinator.currency
+            ),
             reverse=True,
         )
         prev_snapshot = (
@@ -249,6 +259,7 @@ class SnapshotManager:
             "total_snapshot_value": total_snapshot_value if has_previous else None,
             "total_daily_pl": total_daily_pl,
             "total_daily_pl_pct": total_daily_pl_pct,
+            "currency": self._coordinator.currency,
         }
 
     async def async_purge(self) -> None:

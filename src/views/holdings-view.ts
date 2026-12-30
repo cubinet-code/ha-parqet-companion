@@ -3,7 +3,7 @@ import { LitElement, html, css } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import type { Hass, ParqetCardConfig, DiscoveredPortfolio, Holding } from '../types';
 import type { IntervalValue } from '../const';
-import { fmtCurrency, fmtPct, valueClass } from '../utils';
+import { fmtCurrency, fmtPct, valueClass, resolveCurrencySymbol } from '../utils';
 import { t } from '../localize';
 import '../components/interval-selector';
 import '../components/loading-spinner';
@@ -21,6 +21,7 @@ export class ParqetHoldingsView extends LitElement {
   @property({ attribute: false }) portfolio!: DiscoveredPortfolio;
   @property({ attribute: false }) config!: ParqetCardConfig;
   @property({ attribute: false }) holdingsData: Holding[] = [];
+  @property({ attribute: false }) currency: string | null = null;
   @property({ attribute: false }) loading = false;
   @property({ attribute: false }) error = '';
   @property() interval: IntervalValue = 'max';
@@ -30,7 +31,7 @@ export class ParqetHoldingsView extends LitElement {
   @state() private _expandedId: string | null = null;
 
   private _sym(): string {
-    return this.config?.currency_symbol ?? '€';
+    return resolveCurrencySymbol(this.config?.currency_symbol, this.currency);
   }
 
   private _totalValue(): number {

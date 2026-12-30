@@ -4,7 +4,7 @@ import { property } from 'lit/decorators.js';
 import type { Hass, ParqetCardConfig, DiscoveredPortfolio, PortfolioPerformance } from '../types';
 import type { IntervalValue } from '../const';
 import type { StackedSegment } from '../components/stacked-bar';
-import { fmtCurrency, fmtPct, valueClass } from '../utils';
+import { fmtCurrency, fmtPct, valueClass, resolveCurrencySymbol } from '../utils';
 import { t } from '../localize';
 import '../components/interval-selector';
 import '../components/loading-spinner';
@@ -15,12 +15,13 @@ export class ParqetPerformanceView extends LitElement {
   @property({ attribute: false }) portfolio!: DiscoveredPortfolio;
   @property({ attribute: false }) config!: ParqetCardConfig;
   @property({ attribute: false }) perfData: PortfolioPerformance | null = null;
+  @property({ attribute: false }) currency: string | null = null;
   @property({ attribute: false }) loading = false;
   @property({ attribute: false }) error = '';
   @property() interval: IntervalValue = '1y';
 
   private _sym(): string {
-    return this.config?.currency_symbol ?? '€';
+    return resolveCurrencySymbol(this.config?.currency_symbol, this.currency);
   }
 
   render() {

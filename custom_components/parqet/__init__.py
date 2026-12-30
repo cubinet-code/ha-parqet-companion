@@ -35,6 +35,7 @@ from .api import (
     is_token_endpoint_reauth_error,
 )
 from .const import (
+    ACCOUNT_TOTAL_PREFIX,
     COMBINED_UNIQUE_ID,
     CONF_ENTRY_TYPE,
     CONF_INTERVAL,
@@ -44,6 +45,7 @@ from .const import (
     CONF_SNAPSHOT_HOUR,
     CONF_SNAPSHOT_MINUTE,
     CONF_SNAPSHOT_WEEKDAYS_ONLY,
+    DEFAULT_CURRENCY,
     DEFAULT_INTERVAL,
     DEFAULT_SNAPSHOT_HOUR,
     DEFAULT_SNAPSHOT_MINUTE,
@@ -52,7 +54,7 @@ from .const import (
     ENTRY_TYPE_COMBINED,
     SIGNAL_ACCOUNTS_UPDATED,
 )
-from .coordinator import ParqetDataUpdateCoordinator
+from .coordinator import ParqetDataUpdateCoordinator, common_currency
 from .frontend import async_register_frontend
 from .migration import async_migrate_entry as async_migrate_entry
 from .oauth import create_parqet_oauth_implementation
@@ -83,6 +85,8 @@ class ParqetAccountRuntime:
     api: ParqetApiClient
     coordinators: dict[str, ParqetDataUpdateCoordinator] = field(default_factory=dict)
     snapshot_managers: dict[str, SnapshotManager] = field(default_factory=dict)
+    # What the account total adds up; empty for an account with one portfolio.
+    total_sources: list[ParqetDataUpdateCoordinator] = field(default_factory=list)
     # On-demand `/performance` responses keyed by (portfolio ids, interval).
     # Lives on the runtime so HA's own lifecycle invalidates it: the runtime is
     # discarded on unload and reload, and a Combined request reuses each
@@ -165,6 +169,52 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     async_register_services(hass)
 
     return True
+
+
+async def _async_account_total_sources(
+    hass: HomeAssistant,
+    entry: ParqetConfigEntry,
+    runtime: ParqetAccountRuntime,
+    interval: str,
+    scan_interval_min: int | None,
+) -> list[ParqetDataUpdateCoordinator]:
+    """Return the coordinators whose data adds up to the account total.
+
+    Portfolios in one currency are already polled, so summing them is free.
+    Mixed currencies cannot be summed; there Parqet has to convert them, which
+    costs one extra request per poll.
+    """
+    portfolios = list(runtime.coordinators.values())
+    currencies = [c.currency for c in portfolios]
+    if len(set(currencies)) == 1:
+        return portfolios
+
+    total = ParqetDataUpdateCoordinator(
+        hass,
+        runtime.api,
+        f"{ACCOUNT_TOTAL_PREFIX}{entry.entry_id}",
+        "account total",
+        interval,
+        scan_interval_min,
+        config_entry=entry,
+        currency=common_currency(currencies),
+        portfolio_ids=list(runtime.coordinators),
+    )
+    # Not a first refresh: a failing total must not block the portfolios.
+    await total.async_refresh()
+    return [total]
+
+
+def _remove_account_total_device(
+    hass: HomeAssistant, entry: ParqetConfigEntry
+) -> None:
+    """Remove the total left over from when the account had more portfolios."""
+    registry = dr.async_get(hass)
+    device = registry.async_get_device_by_identifier(
+        (DOMAIN, f"{ACCOUNT_TOTAL_PREFIX}{entry.entry_id}"), entry.entry_id
+    )
+    if device is not None:
+        registry.async_remove_device(device.id)
 
 
 async def async_setup_entry(
@@ -252,6 +302,7 @@ async def async_setup_entry(
             interval,
             scan_interval_min,
             config_entry=entry,
+            currency=meta.get("currency", DEFAULT_CURRENCY),
         )
 
     # All coordinators share one OAuth2Session; refresh races are serialised by
@@ -260,6 +311,13 @@ async def async_setup_entry(
     await asyncio.gather(
         *(c.async_config_entry_first_refresh() for c in runtime.coordinators.values())
     )
+
+    if len(portfolio_ids) > 1:
+        runtime.total_sources = await _async_account_total_sources(
+            hass, entry, runtime, interval, scan_interval_min
+        )
+    else:
+        _remove_account_total_device(hass, entry)
 
     entry.runtime_data = runtime
 
