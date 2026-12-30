@@ -5,12 +5,15 @@ from __future__ import annotations
 from unittest.mock import patch
 
 from homeassistant.core import HomeAssistant
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.parqet.const import DOMAIN
 from custom_components.parqet.services import (
     SERVICE_DUMP_DIAGNOSTICS,
     async_register_services,
 )
+
+from .conftest import MOCK_PORTFOLIO_ID
 
 
 async def test_async_register_services_registers_dump_diagnostics(
@@ -49,3 +52,27 @@ async def test_dump_diagnostics_creates_persistent_notification(
     assert '"version"' in message
     assert '"js_url"' in message
     assert '"config_entries"' in message
+
+
+async def test_dump_diagnostics_reveals_no_account_details(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+) -> None:
+    """The notification is meant for screenshots, so it must not name anyone."""
+    hass.config_entries.async_update_entry(
+        init_integration, title="Savings (jane@example.com)"
+    )
+    async_register_services(hass)
+
+    with patch(
+        "custom_components.parqet.services.persistent_notification.async_create"
+    ) as create:
+        await hass.services.async_call(
+            DOMAIN, SERVICE_DUMP_DIAGNOSTICS, {}, blocking=True
+        )
+
+    message = create.call_args.kwargs["message"]
+    assert init_integration.entry_id in message
+    assert '"last_update_success": true' in message
+    assert "jane@example.com" not in message
+    assert MOCK_PORTFOLIO_ID not in message
