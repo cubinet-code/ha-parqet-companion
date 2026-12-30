@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections import Counter
 from collections.abc import Mapping
 from typing import Any
 
@@ -40,6 +41,7 @@ from .const import (
     COMBINED_UNIQUE_ID,
     CONF_CURRENCY,
     CONF_ENTRY_TYPE,
+    CONF_EXCLUDED_HOLDINGS,
     CONF_INTERVAL,
     CONF_PORTFOLIO_IDS,
     CONF_PORTFOLIO_META,
@@ -522,8 +524,73 @@ def _account_title_suffix(user_info: Mapping[str, Any]) -> str:
     return f"account {user_id[-6:]}" if user_id else "account"
 
 
+def _holding_choices(
+    entry: ConfigEntry, saved: dict[str, list[str]]
+) -> dict[str, list[SelectOptionDict]]:
+    """Return the holdings that can be excluded for each portfolio with data.
+
+    Cash accounts are never part of the figures without excluded holdings, so
+    there is no point in offering them.
+    """
+    runtime = getattr(entry, "runtime_data", None)
+    coordinators = getattr(runtime, "coordinators", None) or {}
+    portfolio_meta = entry.data.get(CONF_PORTFOLIO_META, {})
+
+    labels: dict[str, str] = {}
+    details: dict[str, str] = {}
+    choices: dict[str, list[str]] = {}
+    for portfolio_id, coordinator in coordinators.items():
+        holdings = (coordinator.data or {}).get("holdings")
+        if holdings is None:
+            continue
+        choices[portfolio_id] = []
+        for holding in holdings:
+            asset = holding.get("asset") or {}
+            if asset.get("type") == "cash":
+                continue
+            holding_id = holding["id"]
+            label = (
+                holding.get("nickname")
+                or asset.get("name")
+                or str(asset.get("type", holding_id)).replace("_", " ").capitalize()
+            )
+            if asset.get("isin"):
+                label = f"{label} ({asset['isin']})"
+            if len(coordinators) > 1:
+                name = portfolio_meta.get(portfolio_id, {}).get("name", portfolio_id)
+                label = f"{name}: {label}"
+            value = holding.get("position", {}).get("currentValue", 0)
+            start = str(holding.get("earliestActivityDate") or "")[:10]
+            choices[portfolio_id].append(holding_id)
+            labels[holding_id] = label
+            details[holding_id] = f"{value:.2f} {coordinator.currency}, {start}"
+        # Keep offering saved holdings that Parqet no longer sends, so that they
+        # only go away when the user deselects them.
+        for holding_id in saved.get(portfolio_id, []):
+            if holding_id not in labels:
+                choices[portfolio_id].append(holding_id)
+                labels[holding_id] = holding_id
+
+    # The same security can be held twice, for example in two sub-accounts.
+    count = Counter(labels.values())
+    return {
+        portfolio_id: [
+            SelectOptionDict(
+                value=holding_id,
+                label=f"{labels[holding_id]}, {details[holding_id]}"
+                if count[labels[holding_id]] > 1
+                else labels[holding_id],
+            )
+            for holding_id in holding_ids
+        ]
+        for portfolio_id, holding_ids in choices.items()
+    }
+
+
 class ParqetOptionsFlowHandler(OptionsFlowWithReload):
     """Handle Parqet account options (apply to every portfolio in the entry)."""
+
+    _holding_choices: dict[str, list[SelectOptionDict]]
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -531,8 +598,50 @@ class ParqetOptionsFlowHandler(OptionsFlowWithReload):
         """Manage account options or Combined source selection."""
         if self.config_entry.data.get(CONF_ENTRY_TYPE) == ENTRY_TYPE_COMBINED:
             return await self.async_step_combined(user_input)
+        saved: dict[str, list[str]] = self.config_entry.options.get(
+            CONF_EXCLUDED_HOLDINGS, {}
+        )
         if user_input is not None:
+            selected = set(user_input.pop(CONF_EXCLUDED_HOLDINGS, []))
+            # Portfolios the form had no data for keep what was saved.
+            excluded = {
+                portfolio_id: holding_ids
+                for portfolio_id, holding_ids in saved.items()
+                if portfolio_id not in self._holding_choices
+            }
+            for portfolio_id, choices in self._holding_choices.items():
+                if chosen := [c["value"] for c in choices if c["value"] in selected]:
+                    excluded[portfolio_id] = chosen
+            if excluded:
+                user_input[CONF_EXCLUDED_HOLDINGS] = excluded
             return self.async_create_entry(data=user_input)
+
+        self._holding_choices = _holding_choices(self.config_entry, saved)
+        options = sorted(
+            (c for choices in self._holding_choices.values() for c in choices),
+            key=lambda choice: choice["label"].casefold(),
+        )
+        exclusion_field: dict[vol.Marker, SelectSelector] = {}
+        if options:
+            saved_ids = {i for holding_ids in saved.values() for i in holding_ids}
+            exclusion_field[
+                # Not a default: that would bring back a selection the user cleared.
+                # The selector rejects IDs it does not offer (untracked portfolios).
+                vol.Optional(
+                    CONF_EXCLUDED_HOLDINGS,
+                    description={
+                        "suggested_value": [
+                            o["value"] for o in options if o["value"] in saved_ids
+                        ]
+                    },
+                )
+            ] = SelectSelector(
+                SelectSelectorConfig(
+                    options=options,
+                    multiple=True,
+                    mode=SelectSelectorMode.DROPDOWN,
+                )
+            )
 
         current_interval = self.config_entry.options.get(
             CONF_INTERVAL, DEFAULT_INTERVAL
@@ -578,6 +687,7 @@ class ParqetOptionsFlowHandler(OptionsFlowWithReload):
                         CONF_SNAPSHOT_WEEKDAYS_ONLY,
                         default=current_snapshot_weekdays_only,
                     ): bool,
+                    **exclusion_field,
                 }
             ),
         )

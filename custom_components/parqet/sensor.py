@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -14,6 +14,7 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -24,6 +25,7 @@ from .const import (
     COMBINED_UNIQUE_ID,
     CONF_CURRENCY,
     CONF_ENTRY_TYPE,
+    CONF_EXCLUDED_HOLDINGS,
     CONF_PORTFOLIO_META,
     CONF_SOURCE_ENTRY_IDS,
     DOMAIN,
@@ -419,6 +421,20 @@ AGGREGATE_SENSORS = [
     if not description.is_percentage
 ]
 
+# The same figures without the holdings picked in the options. Only gross amounts:
+# returns cannot be added up from single holdings. The cards recognise a sensor
+# by the end of its unique ID, so the suffix must stay behind the original key.
+EXCLUSION_SENSORS = [
+    replace(
+        description,
+        key=f"{description.key}_without_excluded",
+        translation_key=f"{description.key}_without_excluded",
+    )
+    for description in CORE_SENSORS
+    if description.key
+    in {"total_value", "unrealized_gain", "realized_gain", "dividends"}
+]
+
 AGGREGATE_DEVICE_ID = COMBINED_UNIQUE_ID
 
 
@@ -447,6 +463,43 @@ def _aggregate_value(
     if not values:
         return None
     return sum(values)
+
+
+def _value_without_excluded(
+    data: dict[str, Any], excluded: set[str], value_path: str
+) -> float | None:
+    """Add up one figure over the holdings that are not excluded.
+
+    Parqet books gains and dividends on the security and again on the cash
+    account they are paid into, so cash accounts would count them twice. Locked
+    holdings only carry placeholder numbers.
+    """
+    holdings = data.get("holdings")
+    if not isinstance(holdings, list):
+        return None
+    included = [
+        holding.get("performance")
+        for holding in holdings
+        if holding.get("id") not in excluded
+        and (holding.get("asset") or {}).get("type") != "cash"
+        and not holding.get("isLocked")
+    ]
+    if not all(included):
+        return None
+    # Parqet sends null for the dividends of a holding that never paid any.
+    path = value_path.removeprefix("performance.")
+    return sum(_resolve_path(performance, path) or 0 for performance in included)
+
+
+def _remove_exclusion_sensors(hass: HomeAssistant, portfolio_id: str) -> None:
+    """Remove the sensors left over from when holdings were excluded."""
+    registry = er.async_get(hass)
+    for description in EXCLUSION_SENSORS:
+        entity_id = registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{portfolio_id}_{description.key}"
+        )
+        if entity_id is not None:
+            registry.async_remove(entity_id)
 
 
 def _top_holdings(holdings: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -493,6 +546,7 @@ async def async_setup_entry(
     portfolio_meta: dict[str, dict[str, str]] = entry.data.get(
         CONF_PORTFOLIO_META, {}
     )
+    excluded_holdings = entry.options.get(CONF_EXCLUDED_HOLDINGS, {})
     entities: list[SensorEntity] = []
     for portfolio_id, coordinator in runtime.coordinators.items():
         meta = portfolio_meta.get(portfolio_id, {})
@@ -508,6 +562,21 @@ async def async_setup_entry(
             )
             for description in ALL_SENSORS
         )
+        if excluded := excluded_holdings.get(portfolio_id):
+            entities.extend(
+                ParqetExclusionSensor(
+                    coordinator,
+                    entry,
+                    description,
+                    portfolio_id=portfolio_id,
+                    portfolio_name=portfolio_name,
+                    currency=coordinator.currency,
+                    excluded=set(excluded),
+                )
+                for description in EXCLUSION_SENSORS
+            )
+        else:
+            _remove_exclusion_sensors(hass, portfolio_id)
 
     if runtime.total_sources:
         entities.extend(
@@ -880,3 +949,21 @@ class ParqetSensor(ParqetEntity, SensorEntity):
             "top_holdings": _top_holdings(active),
             "interval": self.coordinator.interval,
         }
+
+
+class ParqetExclusionSensor(ParqetSensor):
+    """A portfolio figure without the holdings excluded in the options."""
+
+    def __init__(self, *args: Any, excluded: set[str], **kwargs: Any) -> None:
+        """Initialize the sensor; changed options reload the entry."""
+        super().__init__(*args, **kwargs)
+        self._excluded = excluded
+
+    @property
+    def native_value(self) -> float | None:
+        """Return the sum over the remaining holdings."""
+        if self.coordinator.data is None:
+            return None
+        return _value_without_excluded(
+            self.coordinator.data, self._excluded, self.entity_description.value_path
+        )

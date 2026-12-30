@@ -113,6 +113,7 @@ After setup, click the gear icon on the Parqet account entry to configure:
 |--------|---------|-------------|
 | Performance interval | `max` | Time period for performance calculations (1D, 1W, MTD, 1M, 3M, 6M, 1Y, YTD, 3Y, 5Y, 10Y, Max) |
 | Update frequency | 15 min | How often to poll the Parqet API (minimum 5 minutes) |
+| Holdings to exclude | none | Adds sensors that leave out the holdings you pick, see [Sensors without excluded holdings](#sensors-without-excluded-holdings) |
 
 ## Sensors
 
@@ -160,6 +161,16 @@ If you track two or more portfolios of one Parqet account, the integration also 
 - If one portfolio can't be updated, the total becomes unavailable instead of showing a sum that is too low.
 
 To total several Parqet accounts, see [Multiple Parqet accounts](#multiple-parqet-accounts).
+
+### Sensors without excluded holdings
+
+Some holdings can distort your figures, for example a transferred position whose purchase price Parqet doesn't know. Pick them under **Holdings to exclude** in the options, and each portfolio you picked one from gets four more sensors: total value, unrealized gain, realized gain and dividends, each "(without excluded holdings)".
+
+- Nothing changes for the other sensors, the account total, Parqet Combined or the cards. They still include every holding.
+- Cash accounts are always left out, because Parqet books gains and dividends on the security and again on the cash account. The total value is therefore lower than in Parqet, even apart from the holdings you exclude.
+- Holdings that are locked in your Parqet plan are left out too, because Parqet sends no real numbers for them.
+- Holdings you buy later are included until you exclude them.
+- If you clear the selection, the four sensors are removed.
 
 ### Currencies
 
