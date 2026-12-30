@@ -4,14 +4,33 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.diagnostics import async_redact_data
+from homeassistant.components.diagnostics import REDACTED, async_redact_data
 from homeassistant.core import HomeAssistant
 
 from . import ParqetAccountRuntime, ParqetConfigEntry
+from .const import CONF_PORTFOLIO_IDS, CONF_PORTFOLIO_META, CONF_USER_ID
 from .rate_limit import async_get_rate_limit_state
 
-TO_REDACT_CONFIG = {"token"}
-TO_REDACT_DATA = {"userId", "installationId"}
+TO_REDACT_CONFIG = {"token", CONF_USER_ID, CONF_PORTFOLIO_IDS, CONF_PORTFOLIO_META}
+
+# People attach diagnostics to public issues, so Parqet data is hidden unless its
+# field is listed here. New API fields therefore stay private by default.
+SAFE_DATA_KEYS = {"type", "assetIdentifierType", "currency"}
+
+
+def _redact_values(value: Any, key: str | None = None) -> Any:
+    """Keep the shape of a Parqet response but hide names, IDs and amounts.
+
+    Nulls and booleans stay visible: missing values are what usually break a
+    sensor, and they reveal nothing about the portfolio.
+    """
+    if isinstance(value, dict):
+        return {k: _redact_values(v, k) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_redact_values(item, key) for item in value]
+    if value is None or isinstance(value, bool) or key in SAFE_DATA_KEYS:
+        return value
+    return REDACTED
 
 
 async def async_get_config_entry_diagnostics(
@@ -26,14 +45,18 @@ async def async_get_config_entry_diagnostics(
     """
     runtime = getattr(entry, "runtime_data", None)
 
-    portfolios: dict[str, dict[str, Any]] = {}
+    portfolio_meta = entry.data.get(CONF_PORTFOLIO_META, {})
+    portfolios: list[dict[str, Any]] = []
     if isinstance(runtime, ParqetAccountRuntime):
         for portfolio_id, coordinator in runtime.coordinators.items():
-            portfolios[portfolio_id] = {
-                "data": async_redact_data(coordinator.data or {}, TO_REDACT_DATA),
-                "last_update_success": coordinator.last_update_success,
-                "update_interval": str(coordinator.update_interval),
-            }
+            portfolios.append(
+                {
+                    "currency": portfolio_meta.get(portfolio_id, {}).get("currency"),
+                    "data": _redact_values(coordinator.data or {}),
+                    "last_update_success": coordinator.last_update_success,
+                    "update_interval": str(coordinator.update_interval),
+                }
+            )
 
     return {
         "config_entry_data": async_redact_data(dict(entry.data), TO_REDACT_CONFIG),

@@ -72,7 +72,6 @@ def _collect_entries(hass: HomeAssistant) -> list[dict[str, Any]]:
     for entry in hass.config_entries.async_entries(DOMAIN):
         row: dict[str, Any] = {
             "entry_id": entry.entry_id,
-            "title": entry.title,
             "state": str(entry.state),
         }
         runtime = getattr(entry, "runtime_data", None)
@@ -80,7 +79,6 @@ def _collect_entries(hass: HomeAssistant) -> list[dict[str, Any]]:
         if coordinators:
             row["coordinators"] = [
                 {
-                    "portfolio_id": pid,
                     "last_update_success": c.last_update_success,
                     "last_exception": (
                         type(c.last_exception).__name__
@@ -88,7 +86,7 @@ def _collect_entries(hass: HomeAssistant) -> list[dict[str, Any]]:
                         else None
                     ),
                 }
-                for pid, c in coordinators.items()
+                for c in coordinators.values()
             ]
         entries.append(row)
     return entries

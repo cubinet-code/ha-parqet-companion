@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import json
+
 from homeassistant.components.diagnostics import REDACTED
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.parqet import ParqetCombinedRuntime
 from custom_components.parqet.const import (
@@ -17,7 +19,7 @@ from custom_components.parqet.const import (
 )
 from custom_components.parqet.diagnostics import async_get_config_entry_diagnostics
 
-from .conftest import MOCK_PORTFOLIO_ID, MOCK_PORTFOLIO_NAME
+from .conftest import MOCK_PORTFOLIO_ID, MOCK_PORTFOLIO_NAME, MOCK_USER_ID
 
 
 async def test_diagnostics_structure(
@@ -31,9 +33,8 @@ async def test_diagnostics_structure(
     assert "config_entry_options" in diag
     assert "portfolios" in diag
 
-    portfolios = diag["portfolios"]
-    assert MOCK_PORTFOLIO_ID in portfolios
-    portfolio = portfolios[MOCK_PORTFOLIO_ID]
+    assert len(diag["portfolios"]) == 1
+    portfolio = diag["portfolios"][0]
     assert "data" in portfolio
     assert "last_update_success" in portfolio
     assert "update_interval" in portfolio
@@ -49,16 +50,45 @@ async def test_diagnostics_redacts_token(
     assert diag["config_entry_data"]["token"] == REDACTED
 
 
-async def test_diagnostics_preserves_non_sensitive_data(
+async def test_diagnostics_reveal_no_portfolio_details(
     hass: HomeAssistant,
     init_integration: MockConfigEntry,
 ) -> None:
-    """Diagnostics keeps the v2 account-level fields visible."""
+    """Names, IDs and amounts stay out of a file people post in public issues."""
+    data = init_integration.runtime_data.coordinators[MOCK_PORTFOLIO_ID].data
+    data = {**data, "newApiField": {"owner": "Jane Doe", "missing": None}}
+    init_integration.runtime_data.coordinators[MOCK_PORTFOLIO_ID].data = data
+
     diag = await async_get_config_entry_diagnostics(hass, init_integration)
 
-    assert diag["config_entry_data"]["portfolio_ids"] == [MOCK_PORTFOLIO_ID]
-    meta = diag["config_entry_data"]["portfolio_meta"]
-    assert meta[MOCK_PORTFOLIO_ID]["name"] == MOCK_PORTFOLIO_NAME
+    dump = json.dumps(diag)
+    for private in (
+        MOCK_PORTFOLIO_ID,
+        MOCK_PORTFOLIO_NAME,
+        MOCK_USER_ID,
+        "Test Stock",
+        "holding_1",
+        "Jane Doe",
+        str(data["performance"]["valuation"]["atIntervalEnd"]),
+        str(data["holdings"][0]["position"]["currentValue"]),
+    ):
+        assert private not in dump
+
+
+async def test_diagnostics_keep_what_debugging_needs(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Structure, nulls, flags, asset types and the currency remain visible."""
+    diag = await async_get_config_entry_diagnostics(hass, init_integration)
+
+    portfolio = diag["portfolios"][0]
+    assert portfolio["currency"] == "EUR"
+    holding = portfolio["data"]["holdings"][0]
+    assert holding["asset"] == {"name": REDACTED, "type": "stock"}
+    assert holding["logo"] is None
+    assert holding["position"]["isSold"] is False
+    assert portfolio["data"]["performance"]["kpis"]["inInterval"]["xirr"] == REDACTED
 
 
 async def test_diagnostics_coordinator_success(
@@ -68,7 +98,7 @@ async def test_diagnostics_coordinator_success(
     """Diagnostics reports each portfolio's coordinator update interval/success."""
     diag = await async_get_config_entry_diagnostics(hass, init_integration)
 
-    portfolio = diag["portfolios"][MOCK_PORTFOLIO_ID]
+    portfolio = diag["portfolios"][0]
     assert portfolio["last_update_success"] is True
     assert "0:15:00" in portfolio["update_interval"]
 
@@ -95,5 +125,5 @@ async def test_diagnostics_for_combined_entry(
 
     diag = await async_get_config_entry_diagnostics(hass, combined)
 
-    assert diag["portfolios"] == {}
+    assert diag["portfolios"] == []
     assert diag["config_entry_data"][CONF_ENTRY_TYPE] == ENTRY_TYPE_COMBINED
