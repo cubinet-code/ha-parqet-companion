@@ -111,7 +111,8 @@
       "holdings_count": { "name": "Anzahl Positionen" },
       "net_allocation": { "name": "Nettoallokation" },
       "positive_allocation": { "name": "Positive Allokation" },
-      "negative_allocation": { "name": "Negative Allokation" }
+      "negative_allocation": { "name": "Negative Allokation" },
+      "drawdown": { "name": "Drawdown" }
     }
   },
   "selector": {

@@ -63,6 +63,10 @@ class ParqetSensorEntityDescription(SensorEntityDescription):
     custom_value_fn: Callable[[dict[str, Any]], float | None] | None = field(
         default=None, repr=False
     )
+    # Optional callable for derived extra state attributes.
+    custom_attrs_fn: Callable[[dict[str, Any]], dict[str, Any] | None] | None = field(
+        default=None, repr=False
+    )
 
 
 def _resolve_path(data: dict[str, Any], path: str) -> Any:
@@ -75,6 +79,92 @@ def _resolve_path(data: dict[str, Any], path: str) -> Any:
         if current is None:
             return None
     return current
+
+
+_CHART_MARK_PRIORITY = {
+    "bod": 0,
+    "eod": 1,
+    "most_recent": 2,
+    "exact_date": 3,
+}
+
+
+def _chart_points(data: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return valid chart points from a performance payload."""
+    charts = data.get("charts")
+    if not isinstance(charts, list):
+        return []
+    return [point for point in charts if isinstance(point, dict)]
+
+
+def _latest_chart_values(data: dict[str, Any]) -> dict[str, Any]:
+    """Return values from the newest chart point.
+
+    Sort by (date, mark) rather than trusting list order so same-day entries
+    (e.g. ``bod`` and ``most_recent``) resolve deterministically.
+    """
+    points = _chart_points(data)
+    if not points:
+        return {}
+    latest = max(
+        points,
+        key=lambda point: (
+            str(point.get("date") or ""),
+            _CHART_MARK_PRIORITY.get(str(point.get("mark") or ""), -1),
+        ),
+    )
+    vals = latest.get("values")
+    return vals if isinstance(vals, dict) else {}
+
+
+def _round_num(val: Any) -> float | None:
+    """Round numeric chart values while excluding booleans."""
+    # bool subclasses int in Python; reject it explicitly.
+    if isinstance(val, bool) or not isinstance(val, int | float):
+        return None
+    return round(float(val), 2)
+
+
+def _drawdown_value(data: dict[str, Any]) -> float | None:
+    """Return current drawdown percentage from the newest chart point."""
+    return _round_num(_latest_chart_values(data).get("drawdown"))
+
+
+def _drawdown_attrs(data: dict[str, Any]) -> dict[str, Any] | None:
+    """Return summary attributes derived from the charts time series."""
+    points = _chart_points(data)
+    if not points:
+        return None
+
+    latest = _latest_chart_values(data)
+    max_dd: float | None = None
+    max_dd_date: str | None = None
+    for point in points:
+        vals = point.get("values")
+        if not isinstance(vals, dict):
+            continue
+        dd = vals.get("drawdown")
+        if isinstance(dd, bool) or not isinstance(dd, int | float):
+            continue
+        if max_dd is None or dd < max_dd:
+            max_dd = float(dd)
+            date = point.get("date")
+            max_dd_date = date if isinstance(date, str) else None
+
+    # Omit charts[].values.ttwror on purpose: live payloads returned 0 on
+    # ``most_recent`` while performance.kpis.inInterval.ttwror held the real
+    # cumulative value, so exposing it here would contradict the ttwror sensor.
+    return {
+        "chart_points_count": len(points),
+        "max_drawdown": round(max_dd, 2) if max_dd is not None else None,
+        "max_drawdown_date": max_dd_date,
+        "history_latest": _round_num(latest.get("history")),
+        "capital_history_latest": _round_num(latest.get("capitalHistory")),
+        "perf_history_latest": _round_num(latest.get("perfHistory")),
+        "perf_history_unrealized_latest": _round_num(
+            latest.get("perfHistoryUnrealized")
+        ),
+    }
 
 
 # ─── Core KPIs (enabled by default) ──────────────────────────────────────────
@@ -301,6 +391,19 @@ DETAILED_SENSORS: list[ParqetSensorEntityDescription] = [
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=2,
         value_path="netAllocations.negative.total",
+        entity_registry_enabled_default=False,
+    ),
+    ParqetSensorEntityDescription(
+        key="drawdown",
+        translation_key="drawdown",
+        icon="mdi:trending-down",
+        native_unit_of_measurement="%",
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        is_percentage=True,
+        value_path="",
+        custom_value_fn=_drawdown_value,
+        custom_attrs_fn=_drawdown_attrs,
         entity_registry_enabled_default=False,
     ),
 ]
@@ -761,10 +864,12 @@ class ParqetSensor(ParqetEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
-        """Return extra attributes for the total_value sensor."""
-        if self.entity_description.key != "total_value":
-            return None
+        """Return extra attributes for sensors that expose derived metadata."""
         if self.coordinator.data is None:
+            return None
+        if self.entity_description.custom_attrs_fn is not None:
+            return self.entity_description.custom_attrs_fn(self.coordinator.data)
+        if self.entity_description.key != "total_value":
             return None
 
         active = _active_holdings(self.coordinator.data)
