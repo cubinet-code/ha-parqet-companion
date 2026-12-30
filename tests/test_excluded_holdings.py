@@ -238,25 +238,27 @@ async def test_options_offer_holdings_by_name_and_can_be_cleared(
     assert CONF_EXCLUDED_HOLDINGS not in entry.options
 
 
-@pytest.mark.parametrize("excluded_holdings",
+@pytest.mark.parametrize("submitted", [["etp", "deleted"], ["etp"]])
+@pytest.mark.parametrize(
+    "excluded_holdings",
     [{MOCK_PORTFOLIO_ID: ["etp", "deleted"], "untracked": ["other"]}],
 )
-async def test_options_forget_deleted_holdings_but_not_other_portfolios(
-    hass: HomeAssistant, init_integration: MockConfigEntry
+async def test_options_keep_missing_holdings_until_deselected(
+    hass: HomeAssistant, init_integration: MockConfigEntry, submitted: list[str]
 ) -> None:
-    """A stale ID must not make the form impossible to submit."""
+    """Only the user removes a holding, also when Parqet stopped sending it."""
     result = await hass.config_entries.options.async_init(init_integration.entry_id)
     marker, _selector = _field(result)
     suggested = marker.description["suggested_value"]
-    assert suggested == ["etp"]
+    assert set(suggested) == {"etp", "deleted"}
 
     await hass.config_entries.options.async_configure(
         result["flow_id"],
-        user_input={**BASE_OPTIONS, CONF_EXCLUDED_HOLDINGS: suggested},
+        user_input={**BASE_OPTIONS, CONF_EXCLUDED_HOLDINGS: submitted},
     )
     await hass.async_block_till_done()
     assert init_integration.options[CONF_EXCLUDED_HOLDINGS] == {
-        MOCK_PORTFOLIO_ID: ["etp"],
+        MOCK_PORTFOLIO_ID: submitted,
         "untracked": ["other"],
     }
 
@@ -269,6 +271,7 @@ async def test_sensors_survive_a_holding_missing_from_the_response(
     assert _sensor_keys(hass, init_integration) == EXISTING_KEYS | EXTRA_KEYS
 
 
+@pytest.mark.parametrize("excluded_holdings", [{}])
 async def test_options_tell_similar_holdings_apart(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:

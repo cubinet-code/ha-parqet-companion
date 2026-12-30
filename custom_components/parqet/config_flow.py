@@ -524,7 +524,9 @@ def _account_title_suffix(user_info: Mapping[str, Any]) -> str:
     return f"account {user_id[-6:]}" if user_id else "account"
 
 
-def _holding_choices(entry: ConfigEntry) -> dict[str, list[SelectOptionDict]]:
+def _holding_choices(
+    entry: ConfigEntry, saved: dict[str, list[str]]
+) -> dict[str, list[SelectOptionDict]]:
     """Return the holdings that can be excluded for each portfolio with data.
 
     Cash accounts are never part of the figures without excluded holdings, so
@@ -562,6 +564,12 @@ def _holding_choices(entry: ConfigEntry) -> dict[str, list[SelectOptionDict]]:
             choices[portfolio_id].append(holding_id)
             labels[holding_id] = label
             details[holding_id] = f"{value:.2f} {coordinator.currency}, {start}"
+        # Keep offering saved holdings that Parqet no longer sends, so that they
+        # only go away when the user deselects them.
+        for holding_id in saved.get(portfolio_id, []):
+            if holding_id not in labels:
+                choices[portfolio_id].append(holding_id)
+                labels[holding_id] = holding_id
 
     # The same security can be held twice, for example in two sub-accounts.
     count = Counter(labels.values())
@@ -608,7 +616,7 @@ class ParqetOptionsFlowHandler(OptionsFlowWithReload):
                 user_input[CONF_EXCLUDED_HOLDINGS] = excluded
             return self.async_create_entry(data=user_input)
 
-        self._holding_choices = _holding_choices(self.config_entry)
+        self._holding_choices = _holding_choices(self.config_entry, saved)
         options = sorted(
             (c for choices in self._holding_choices.values() for c in choices),
             key=lambda choice: choice["label"].casefold(),
@@ -618,7 +626,7 @@ class ParqetOptionsFlowHandler(OptionsFlowWithReload):
             saved_ids = {i for holding_ids in saved.values() for i in holding_ids}
             exclusion_field[
                 # Not a default: that would bring back a selection the user cleared.
-                # The selector rejects unknown IDs, so deleted holdings are left out.
+                # The selector rejects IDs it does not offer (untracked portfolios).
                 vol.Optional(
                     CONF_EXCLUDED_HOLDINGS,
                     description={
