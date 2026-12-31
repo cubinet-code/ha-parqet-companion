@@ -1,7 +1,7 @@
 [![GitHub Release](https://img.shields.io/github/v/release/cubinet-code/ha-parqet-companion?style=flat-square)](https://github.com/cubinet-code/ha-parqet-companion/releases)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.8%2B-blue.svg?style=flat-square)](https://www.home-assistant.io/)
 [![License: MIT](https://img.shields.io/github/license/cubinet-code/ha-parqet-companion?style=flat-square)](https://github.com/cubinet-code/ha-parqet-companion/blob/main/LICENSE)
-[![CI](https://img.shields.io/github/actions/workflow/status/cubinet-code/ha-parqet-companion/validate.yml?style=flat-square&label=CI)](https://github.com/cubinet-code/ha-parqet-companion/actions)
+[![CI](https://img.shields.io/github/actions/workflow/status/cubinet-code/ha-parqet-companion/ci.yml?style=flat-square&label=CI)](https://github.com/cubinet-code/ha-parqet-companion/actions)
 
 # <img src="https://raw.githubusercontent.com/cubinet-code/ha-parqet-companion/main/brand/logo.png" alt="Parqet Companion" width="48" valign="middle"> Parqet Companion for Home Assistant
 
@@ -16,6 +16,7 @@ A Home Assistant integration for [Parqet](https://www.parqet.com) — the portfo
 - **OAuth2 + PKCE authentication** — secure, one-click setup via Parqet Connect
 - **23 sensors per portfolio** — total value, XIRR, TTWROR, unrealized/realized gains, dividends, fees, taxes, allocations, and more
 - **Combined Parqet sensors** — additive totals across explicitly selected same-currency Parqet accounts/portfolios
+- **Sensors without excluded holdings** — optional extra sensors that leave out the holdings you pick
 - **Multi-portfolio support** — track multiple portfolios from a single Parqet account, with total sensors across all of them
 - **Multi-account support** — add additional Parqet accounts as separate integration entries
 - **Lovelace companion card** with three views:
@@ -26,6 +27,7 @@ A Home Assistant integration for [Parqet](https://www.parqet.com) — the portfo
 - **Calendar entity** — portfolio activities (buy/sell/dividend) as calendar events
 - **Visual card editor** — configure everything through the HA UI
 - **On-demand data** — switch intervals and fetch fresh data via WebSocket API
+- **Actions** — get all holdings or activities for your own scripts and template sensors
 - **English and German** — integration and cards follow your Home Assistant language
 - **Diagnostics** — downloadable debug data with automatic token redaction
 
@@ -239,10 +241,12 @@ template:
     sensor:
       - name: Largest position
         unit_of_measurement: EUR  # your portfolio's currency
-        state: "{{ result.holdings | map(attribute='position.currentValue') | max }}"
+        state: "{{ result.holdings | rejectattr('asset.type', 'eq', 'cash') | map(attribute='position.currentValue') | max }}"
 ```
 
 Keep long lists out of attributes, because Home Assistant doesn't store attributes above 16 KB in its history. Run `parqet.get_activities` only as often as you need, for example once a day: Parqet limits the number of requests, and the regular updates count too.
+
+If a cash account is linked to your securities, `parqet.get_activities` returns buys, sells and dividends twice: once for the security and once for the cash account. To add them up, skip the entries of these types where `holdingAssetType` is `cash`.
 
 ## Lovelace Card
 
